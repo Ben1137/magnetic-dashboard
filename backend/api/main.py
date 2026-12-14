@@ -4,6 +4,7 @@ Run:  python -m api          (host/port from config.ini [server], default 127.0.
 """
 from __future__ import annotations
 
+import mimetypes
 import os
 
 from fastapi import FastAPI, HTTPException
@@ -11,8 +12,14 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+# Windows takes MIME types from the registry, which can map .js/.mjs to text/plain;
+# browsers then refuse to run the scripts and the map worker (strict module MIME check).
+for _ext in (".js", ".mjs"):
+    mimetypes.add_type("text/javascript", _ext)
+mimetypes.add_type("text/css", ".css")
+
 from api import __version__
-from api.routers import annual, calc, compare, data, export, observations, raw, system
+from api.routers import annual, calc, compare, data, export, maps, observations, raw, system
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DIST = os.environ.get("GEOMAG_FRONTEND_DIST", os.path.join(ROOT, "frontend", "dist"))
@@ -31,6 +38,7 @@ app.include_router(observations.router)
 app.include_router(annual.router)
 app.include_router(compare.router)
 app.include_router(compare.imp)
+app.include_router(maps.router)
 
 if os.path.isdir(DIST):
     app.mount("/assets", StaticFiles(directory=os.path.join(DIST, "assets")), name="assets")

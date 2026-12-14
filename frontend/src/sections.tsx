@@ -28,13 +28,7 @@ export const SECTIONS: Section[] = [
   {
     path: "/compare", label: ["השוואות ומגמות", "Comparisons & trends"], icon: IconTimeline, stage: 5, done: true, planned: [] },
   {
-    path: "/map", label: ["מפה, QGIS וקריגינג", "Map, QGIS & kriging"], icon: IconMap2, stage: 6,
-    planned: [
-      ["טעינת שכבת QGIS (gpkg / shp / geojson / csv)", "Load a QGIS layer (gpkg / shp / geojson / csv)"],
-      ["בחירת נקודות והשוואה בין מדידות", "Pick points and compare measurements"],
-      ["רשת קריגינג והפרש מודל־קריגינג", "Kriging grid and model−kriging delta"],
-      ["ייצוא Excel / PNG / GeoTIFF", "Export Excel / PNG / GeoTIFF"],
-    ],
+    path: "/map", label: ["מפה, QGIS וקריגינג", "Map, QGIS & kriging"], icon: IconMap2, stage: 6, done: true, planned: [],
   },
   {
     path: "/gem", label: ["מגנטומטר GEM", "GEM magnetometer"], icon: IconWaveSine, stage: 7,

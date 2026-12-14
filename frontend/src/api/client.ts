@@ -257,3 +257,57 @@ export const importApi = {
   tableCommit: (import_id: string) => send<{ inserted: number }>("POST", "/import/table/commit", { import_id }),
   meas: (file: File) => { const fd = new FormData(); fd.append("file", file, file.name); return send<{ result: Record<string, number>; issues: string[] }>("POST", "/import/meas", undefined, fd); },
 };
+
+// ---------------------------------------------------------------- stage 6: map, QGIS layer, kriging
+export interface MapParams { epoch: number; reduce: "bgy" | "model" | "none"; model: string }
+export interface KrigeParams extends MapParams { variogram: string; step: number; max_dist_km: number; detrend: "model" | "none" }
+export interface FieldPoint {
+  point_id: number; name: string; number: number | null; lat: number; lon: number; itm_e: number; itm_n: number;
+  epoch: number; D_meas: number; delta_from_bgy: number | null; shift_arcmin: number; D_epoch: number;
+  model_D: number; resid_arcmin: number; source: string; krig_D?: number; krig_minus_meas_arcmin?: number;
+}
+export interface ReduceInfo { method: string; epoch: number; model: string; bgy_target?: number | null; fallback?: string }
+export interface MapStation { code: string; lat: number; lon: number; itm_e: number | null; itm_n: number | null; n: number }
+export interface PointsRes { info: ReduceInfo; points: FieldPoint[]; stations: MapStation[] }
+export interface MapConfig { tiles: string | null; attribution: string; bbox: [number, number, number, number]; models: string[] }
+export interface Stat { n: number; mean?: number; min?: number; max?: number; rms?: number }
+export type Grid = (number | null)[][];
+export interface OfficialNode { node: number; lon: number; lat: number; column: string; official: number; krig: number | null; model: number; krig_minus_official_arcmin: number | null; model_minus_official_arcmin: number }
+export interface KrigeRes {
+  info: ReduceInfo; variogram: string; variogram_params: number[]; variogram_units: string; detrend: string;
+  lon: number[]; lat: number[]; krig: Grid; sigma_arcmin: Grid; model: Grid; delta_arcmin: Grid;
+  stats: Record<"krig" | "model" | "delta_arcmin" | "sigma_arcmin" | "krig_minus_meas_arcmin", Stat>;
+  points: FieldPoint[]; official: OfficialNode[];
+}
+export interface CompareRes {
+  model: string; distance_km: number; azimuth_deg: number; model_a: number; model_b: number; model_diff_arcmin: number;
+  value_a: number | null; value_b: number | null; value_diff_arcmin?: number; gradient_arcmin_per_km?: number;
+  resid_a_arcmin?: number; resid_b_arcmin?: number;
+}
+export interface LayerCheck {
+  layer_id: string; file: string; layers: string[]; n: number; fields: string[]; numeric_fields: string[];
+  guess: { name: string | null; number: string | null; value: string | null; delta: string | null };
+  bbox: number[]; preview: Record<string, unknown>[];
+}
+export interface SavedGrid { run_id: number; created_at: string; epoch: number; kind: string; model_name: string | null; variogram: string | null; note: string | null; nodes: number }
+
+const qs = (o: object) => new URLSearchParams(Object.entries(o).map(([k, v]) => [k, String(v)])).toString();
+
+export const mapApi = {
+  config: () => getJson<MapConfig>("/map/config"),
+  points: (p: MapParams, qc: QC) => getJson<PointsRes>("/map/points", { ...p, ...qc }),
+  krige: (p: KrigeParams, qc: QC) => getJson<KrigeRes>("/map/krige", { ...p, ...qc }),
+  cv: (p: KrigeParams, qc: QC) => getJson<{ stats: Stat; rows: { name: string; lon: number; lat: number; measured: number; loo_error_arcmin: number }[] }>("/map/krige/cv", { ...p, ...qc }),
+  compare: (body: { a: { lat: number; lon: number; value?: number | null }; b: { lat: number; lon: number; value?: number | null }; model: string; epoch: number }) =>
+    send<CompareRes>("POST", "/map/compare", body),
+  save: (p: KrigeParams, qc: QC) => send<{ run_ids: Record<string, number>; nodes: number }>("POST", `/map/krige/save?${qs({ ...p, ...qc })}`),
+  grids: () => getJson<SavedGrid[]>("/map/grids"),
+  krigeUrl: (fmt: "xlsx" | "tif" | "csv", layer: string, p: KrigeParams, qc: QC) => `/api/map/krige/export?${qs({ fmt, layer, ...p, ...qc })}`,
+  pointsUrl: (fmt: "geojson" | "csv" | "xlsx", p: MapParams, qc: QC) => `/api/map/points/export?${qs({ fmt, ...p, ...qc })}`,
+  layerCheck: (file: File, layer?: string) => {
+    const fd = new FormData(); fd.append("file", file, file.name); if (layer) fd.append("layer", layer);
+    return send<LayerCheck>("POST", "/map/layer/check", undefined, fd);
+  },
+  layerCommit: (body: { layer_id: string; name_field: string; number_field: string | null; value_field: string; value_kind: "D_dd" | "delta"; epoch: number; source: string }, qc: QC) =>
+    send<{ saved: number; skipped: number }>("POST", `/map/layer/commit?${qs(qc)}`, body),
+};

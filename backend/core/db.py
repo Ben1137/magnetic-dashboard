@@ -102,11 +102,11 @@ def save_grid(eng, df: pd.DataFrame, value_col: str, epoch: float, kind: str, mo
         rid = c.execute(text("""INSERT INTO geomag.grid_run(epoch, kind, model_name, variogram, params)
             VALUES (:e,:k,:m,:v,CAST(:p AS jsonb)) RETURNING run_id"""),
             dict(e=epoch, k=kind, m=model_name, v=variogram, p=json.dumps(params or {}))).scalar()
-        for i, r in df.reset_index(drop=True).iterrows():
+        rows = [dict(r=rid, n=i + 1, la=float(r["lat"]), lo=float(r["lon"]), v=_f(r[value_col]),
+                     s=_f(r[sigma_col]) if sigma_col else None) for i, r in df.reset_index(drop=True).iterrows()]
+        if rows:
             c.execute(text("""INSERT INTO geomag.grid_node(run_id,node,lat,lon,value,sigma,geom)
-                VALUES (:r,:n,:la,:lo,:v,:s,ST_SetSRID(ST_MakePoint(:lo,:la),4326))"""),
-                dict(r=rid, n=i + 1, la=float(r["lat"]), lo=float(r["lon"]), v=_f(r[value_col]),
-                     s=_f(r[sigma_col]) if sigma_col else None))
+                VALUES (:r,:n,:la,:lo,:v,:s,ST_SetSRID(ST_MakePoint(:lo,:la),4326))"""), rows)
     return rid
 
 

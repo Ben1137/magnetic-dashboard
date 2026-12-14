@@ -20,15 +20,7 @@ export const SECTIONS: Section[] = [
   { path: "/", label: ["סקירה", "Overview"], icon: IconGauge, stage: 1, done: true, planned: [] },
   { path: "/calculators", label: ["מחשבוני NOAA", "NOAA calculators"], icon: IconCalculator, stage: 2, done: true, planned: [] },
   {
-    path: "/field-files", label: ["קבצי שטח (.in)", "Field files (.in)"], icon: IconFileImport, stage: 3,
-    planned: [
-      ["העלאת קבצי bgyDDMMYY.inN.xlsx וחישוב D", "Upload bgyDDMMYY.inN.xlsx files and compute D"],
-      ["בדיקת שמות קבצים מול תיקייה ותאריך", "Check file names against folder and date"],
-      ["סינון קריאות החורגות ב-1.5' מהיום", "Exclude readings more than 1.5' off the day"],
-      ["סנכרון תיקיית השטח (כמו בהפעלה מה-bat)", "Sync the field folder (as on .bat start-up)"],
-      ["הזנה ועריכה של תצפית ידנית", "Manual observation entry and editing"],
-    ],
-  },
+    path: "/field-files", label: ["קבצי שטח (.in)", "Field files (.in)"], icon: IconFileImport, stage: 3, done: true, planned: [] },
   {
     path: "/annual", label: ["מוצר שנתי ובקרת איכות", "Annual product & QC"], icon: IconChartLine, stage: 4,
     planned: [

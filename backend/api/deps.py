@@ -55,6 +55,7 @@ def processed(qc: QCParams):
         obs.loc[ov, "use"] = obs.loc[ov, "use_override"].astype(bool)
         manual_reject = ov & ~obs["use"] & (obs["flag_reason"] == "")
         obs.loc[manual_reject, "flag_reason"] = "נפסל ידנית"
+        obs.loc[manual_reject, "flag_reason_en"] = "Rejected manually"
     daily = A.daily_means(obs)
     annual = A.annual_product(daily)
     return md, obs, daily, annual, dict(tol, DAILY_DELTA=dd)

@@ -43,7 +43,7 @@ def flag_outliers(obs: pd.DataFrame, method: str = "mad", k: float = 3.5, window
     df["resid"] = np.nan; df["z"] = np.nan
     df["flag_outlier"] = False; df["flag_daily_spread"] = False
     if df.empty:
-        df["flag_reason"] = ""; df["use"] = True
+        df["flag_reason"] = ""; df["flag_reason_en"] = ""; df["use"] = True
         return df
     for st, g in df.groupby("station"):
         s = g.set_index("datetime")["D_dd"]
@@ -74,17 +74,22 @@ def flag_outliers(obs: pd.DataFrame, method: str = "mad", k: float = 3.5, window
     med = df.groupby(["station", "date"])["D_dd"].transform("median")
     df["day_spread"] = rng
     df["flag_daily_spread"] = (rng > daily_delta) & ((df["D_dd"] - med).abs() > daily_delta / 2)
-    reasons = []
+    reasons, reasons_en = [], []
     for _, r in df.iterrows():
-        rs = []
+        rs, en = [], []
         if r["excluded"]:
             rs.append("סומן ע\"י המודד: " + str(r.get("note") or "excluded"))
+            en.append("Marked by observer: " + str(r.get("note") or "excluded"))
         if r["flag_outlier"]:
             rs.append(f"חריג סטטיסטי |z|={abs(r['z']):.1f}")
+            en.append(f"Statistical outlier |z|={abs(r['z']):.1f}")
         if r["flag_daily_spread"]:
             rs.append(f"פיזור יומי {r['day_spread']*60:.1f}' > {daily_delta*60:.1f}'")
+            en.append(f"Daily spread {r['day_spread']*60:.1f}' > {daily_delta*60:.1f}'")
         reasons.append("; ".join(rs))
+        reasons_en.append("; ".join(en))
     df["flag_reason"] = reasons
+    df["flag_reason_en"] = reasons_en
     df["use"] = ~(df["excluded"] | df["flag_outlier"] | df["flag_daily_spread"])
     return df
 

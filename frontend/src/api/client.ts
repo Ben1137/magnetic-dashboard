@@ -134,3 +134,57 @@ export async function downloadExcel(filename: string, sheets: SheetOut[], rtl = 
   a.click();
   URL.revokeObjectURL(url);
 }
+
+// ---------------------------------------------------------------- raw .in files (stage 3)
+export interface Msg { code: string; he: string; en: string }
+export interface RawFile {
+  idx: number; file: string; folder: string; file_id: string | null; reading: number | null;
+  date: string | null; date_source: string | null; t_first: string | null; t_last: string | null;
+  D_dd: number | null; D_dms: string | null; dev_arcmin: number | null; use: boolean;
+  status: "new" | "new_set" | "exists" | "exists_diff" | "renamed_twin" | null;
+  warnings: Msg[]; blocking: boolean; error: string | null;
+}
+export interface RawDaily { date: string; n_files: number; n_used: number | null; D_mean: number | null; D_dms: string; spread_arcmin: number | null }
+export interface RawBatch { batch_id: string; source: "upload" | "folder"; files: RawFile[]; daily: RawDaily[]; folder?: string; files_in_folder?: number }
+export interface StoredRaw { raw_id: number; obs_id: number | null; file_name: string; folder: string | null; file_id: string | null; set_date: string | null; date_source: string | null; t_first: string | null; D_dd: number | null; warnings: string; imported_at: string; has_file: boolean }
+export interface SyncRes { files: number; new_files: number; new_readings: number; held: number; held_files?: string[]; log: string[] }
+export interface Reading {
+  obs_id: number; use_override: boolean | null; source_file: string | null; datetime: string; D_dd: number;
+  observer: string | null; file_id: string | null; reading: number | null; excluded: boolean; note: string | null;
+  flag_reason: string; flag_reason_en: string; use: boolean;
+}
+
+async function send<T>(method: string, path: string, body?: unknown, form?: FormData): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: form ? undefined : { "Content-Type": "application/json" },
+    body: form ?? (body === undefined ? undefined : JSON.stringify(body)),
+  });
+  if (!res.ok) {
+    const b = await res.json().catch(() => ({}));
+    const d = b.detail;
+    throw new ApiError(res.status, typeof d === "string" ? d : Array.isArray(d) ? d.map((x: { msg: string }) => x.msg).join("; ") : res.statusText);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const raw = {
+  check: (files: File[]) => {
+    const fd = new FormData();
+    files.forEach((f) => fd.append("files", f, f.name));
+    return send<RawBatch>("POST", "/raw/check", undefined, fd);
+  },
+  scanFolder: () => send<RawBatch>("POST", "/raw/scan-folder"),
+  commit: (batch_id: string, include: number[], date_override: Record<number, string>, observer: string | null) =>
+    send<{ saved_files: number; new_readings: number }>("POST", "/raw/commit", { batch_id, include, date_override, observer }),
+  sync: () => send<SyncRes>("POST", "/raw/sync"),
+  stored: () => getJson<StoredRaw[]>("/raw/stored"),
+};
+
+export const observations = {
+  list: (year: number | undefined, qc: QC) => getJson<Reading[]>("/readings", { year, ...qc }),
+  add: (o: { date: string; time: string; D: string; observer?: string; file_id?: string; reading?: number | null; note?: string }) =>
+    send<{ inserted: number; D_dd: number; D_dms: string }>("POST", "/observations", o),
+  setUse: (obs_id: number, use: boolean | null) => send<{ obs_id: number }>("PATCH", `/observations/${obs_id}`, { use }),
+  remove: (obs_id: number) => send<{ deleted: number }>("DELETE", `/observations/${obs_id}`),
+};

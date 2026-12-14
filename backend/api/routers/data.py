@@ -13,8 +13,8 @@ from geomag import engine as E
 
 router = APIRouter(prefix="/api", tags=["data"])
 
-READING_COLS = ["obs_id", "datetime", "D_dd", "D_d", "D_m", "D_s", "observer", "file_id", "reading", "source_sheet",
-                "excluded", "note", "day_spread", "z", "flag_reason", "use"]
+READING_COLS = ["obs_id", "use_override", "source_file", "datetime", "D_dd", "D_d", "D_m", "D_s", "observer", "file_id", "reading", "source_sheet",
+                "excluded", "note", "day_spread", "z", "flag_reason", "flag_reason_en", "use"]
 
 
 @router.get("/readings")
@@ -68,7 +68,7 @@ def overview(qc: QCParams = Depends(qc_params)):
             "n_rejected": int((~obs["use"]).sum()), "n_readings": int(len(obs)),
         },
         "tolerances": tol,
-        "readings": records(obs, ["datetime", "D_dd", "use", "flag_reason"]),
+        "readings": records(obs, ["datetime", "D_dd", "use", "flag_reason", "flag_reason_en"]),
         "daily": records(d, ["date", "D_dd", "n"]),
         "annual": records(a, ["year", "D_mean", "rate_prev_arcmin", "n_days"]),
         "models": {m: _model_line(m, t0, t1) for m in ("WMMHR", "IGRF")},

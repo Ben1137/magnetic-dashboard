@@ -44,8 +44,7 @@ def sync_folder(eng, folder: str, observer=None, log=print) -> dict:
         except Exception as ex:
             log(f"  ! {p}: {ex}")
     raw = R.assign_dates(pd.DataFrame(rows), DB.read_observations(eng))
-    blocking = ("לא תואם לתיקייה", "קריאות זהות", "קיים ב-MEAS בשם", "לא ניתן לקבוע תאריך")
-    held = raw["warnings_text"].fillna("").apply(lambda w: any(b in w for b in blocking)) | raw["status"].astype(str).str.startswith("קיים ב-MEAS בשם")
+    held = raw["blocking"].astype(bool)
     filebytes = {r["file"]: open(p, "rb").read() for (p, _), (_, r) in zip(todo, raw.iterrows())}
     n = DB.insert_raw_sets(eng, raw[~held], filebytes, observer)
     for _, r in raw.iterrows():

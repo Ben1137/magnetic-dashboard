@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from api import __version__
-from api.routers import calc, data, export, system
+from api.routers import calc, data, export, observations, raw, system
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DIST = os.environ.get("GEOMAG_FRONTEND_DIST", os.path.join(ROOT, "frontend", "dist"))
@@ -26,6 +26,8 @@ app.include_router(system.router)
 app.include_router(data.router)
 app.include_router(calc.router)
 app.include_router(export.router)
+app.include_router(raw.router)
+app.include_router(observations.router)
 
 if os.path.isdir(DIST):
     app.mount("/assets", StaticFiles(directory=os.path.join(DIST, "assets")), name="assets")

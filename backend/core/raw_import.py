@@ -30,6 +30,16 @@ import numpy as np
 import pandas as pd
 
 NAME_RE = re.compile(r"(?P<pfx>[a-z]{3})(?P<a>\d{2})(?P<b>\d{2})(?P<c>\d{2})\.?in(?P<n>\d+)", re.I)
+
+# Every check result is a coded, bilingual message: {"code", "he", "en"}.
+# `warnings_text` (stored in the DB, printed in logs) is the Hebrew text joined by " | ".
+BLOCKING = {"folder_mismatch", "identical", "renamed_twin", "no_date", "error"}   # sync holds these files
+
+
+def W(code: str, he: str, en: str) -> dict:
+    return {"code": code, "he": he, "en": en}
+
+
 FOLDER_RE = re.compile(r"(?:^|[/\\])(?P<seq>\d{2})_(?P<x>\d{2})_?(?P<y>\d{2})(?:[/\\]|$)")
 
 
@@ -159,7 +169,7 @@ def assign_dates(df: pd.DataFrame, existing_obs: pd.DataFrame | None = None, tod
     for _, r in df.iterrows():
         w = []
         if isinstance(r.get("error"), str):
-            dates.append(None); fmts.append(None); warns.append(["שגיאה: " + r["error"]]); continue
+            dates.append(None); fmts.append(None); warns.append([W("error", "שגיאה: " + r["error"], "Error: " + r["error"])]); continue
         cands = _date_candidates(r["name_parts"]) if r.get("name_parts") else []
         cands = [c for c in cands if dt.date(2000, 1, 1) <= c[0] <= today + dt.timedelta(days=1)]
         fd = _folder_date(r.get("folder", ""), cands[0][0].year if cands else None)
@@ -168,20 +178,22 @@ def assign_dates(df: pd.DataFrame, existing_obs: pd.DataFrame | None = None, tod
             match = [c for c in cands if c[0] == fd]
             pick = match[0] if match else None
             if not match:
-                w.append(f"שם הקובץ ({'/'.join(r['name_parts'])}) לא תואם לתיקייה ({fd:%d/%m/%Y})")
+                w.append(W("folder_mismatch", f"שם הקובץ ({'/'.join(r['name_parts'])}) לא תואם לתיקייה ({fd:%d/%m/%Y})",
+                             f"File name ({'/'.join(r['name_parts'])}) does not match its folder ({fd:%d/%m/%Y})"))
                 pick = (fd, "folder")
         elif cands:
             ddmm = [c for c in cands if c[1] == "DDMMYY"]
             pick = ddmm[0] if ddmm else cands[0]
             recent = [c for c in cands if c[0] >= today - dt.timedelta(days=730)]
             if len(recent) > 1:
-                w.append(f"שם קובץ דו-משמעי: {cands[0][0]:%d/%m/%Y} או {cands[1][0]:%d/%m/%Y} – נבחר {pick[0]:%d/%m/%Y} ({pick[1]})")
+                w.append(W("ambiguous_name", f"שם קובץ דו-משמעי: {cands[0][0]:%d/%m/%Y} או {cands[1][0]:%d/%m/%Y} – נבחר {pick[0]:%d/%m/%Y} ({pick[1]})",
+                           f"Ambiguous file name: {cands[0][0]:%d/%m/%Y} or {cands[1][0]:%d/%m/%Y} – chose {pick[0]:%d/%m/%Y} ({pick[1]})"))
             if pick[1] != "DDMMYY":
-                w.append("שם הקובץ בפורמט YYMMDD ולא DDMMYY")
+                w.append(W("yymmdd", "שם הקובץ בפורמט YYMMDD ולא DDMMYY", "File name is YYMMDD, not DDMMYY"))
         elif fd:
             pick = (fd, "folder")
         else:
-            w.append("לא ניתן לקבוע תאריך משם הקובץ")
+            w.append(W("no_date", "לא ניתן לקבוע תאריך משם הקובץ", "Cannot determine the date from the file name"))
         dates.append(pick[0] if pick else None); fmts.append(pick[1] if pick else None); warns.append(w)
     df["date"] = dates; df["date_source"] = fmts; df["warnings"] = warns
     return check_batch(df, existing_obs, outlier_arcmin)
@@ -204,38 +216,49 @@ def check_batch(df: pd.DataFrame, existing_obs: pd.DataFrame | None = None, outl
     for i, r in df[ok].iterrows():
         w = list(r["warnings"])
         if abs(r["dev_arcmin"]) > outlier_arcmin:
-            w.append(f"חריג {r['dev_arcmin']:+.1f}' מחציון היום – לא נכלל בממוצע (מומלץ מערכה נוספת)")
+            w.append(W("outlier", f"חריג {r['dev_arcmin']:+.1f}' מחציון היום – לא נכלל בממוצע (מומלץ מערכה נוספת)",
+                      f"{r['dev_arcmin']:+.1f}' from the day median – excluded from the mean (another set recommended)"))
         if r.get("D_excel_cached") is not None and abs(r["D_excel_cached"] - r["D_dd"]) > 1e-6:
-            w.append(f"התוצאה השמורה בקובץ ({r['D_excel_cached']:.5f}) שונה מהחישוב ({r['D_dd']:.5f})")
+            w.append(W("cached_diff", f"התוצאה השמורה בקובץ ({r['D_excel_cached']:.5f}) שונה מהחישוב ({r['D_dd']:.5f})",
+                      f"Value saved in the file ({r['D_excel_cached']:.5f}) differs from the computation ({r['D_dd']:.5f})"))
         if abs(r["D_independent"] - r["D_dd"]) * 60 > 0.05:
-            w.append(f"חישוב עצמאי נותן {r['D_independent']:.5f}° – בדוק קריאות")
+            w.append(W("independent_diff", f"חישוב עצמאי נותן {r['D_independent']:.5f}° – בדוק קריאות",
+                      f"Independent computation gives {r['D_independent']:.5f}° – check the readings"))
         if r["face_pair_diff_arcmin"] > 5.0:
-            w.append(f"הפרש בין קריאות 1/4 או 2/3 של המגנט {r['face_pair_diff_arcmin']:.1f}'")
+            w.append(W("face_diff", f"הפרש בין קריאות 1/4 או 2/3 של המגנט {r['face_pair_diff_arcmin']:.1f}'",
+                      f"Magnet readings 1/4 or 2/3 differ by {r['face_pair_diff_arcmin']:.1f}'"))
         if r["mark_pair_diff_arcmin"] > 1.0:
-            w.append(f"הפרש בין שתי קריאות המטרה {r['mark_pair_diff_arcmin']:.1f}'")
+            w.append(W("mark_diff", f"הפרש בין שתי קריאות המטרה {r['mark_pair_diff_arcmin']:.1f}'",
+                      f"The two mark readings differ by {r['mark_pair_diff_arcmin']:.1f}'"))
         df.at[i, "warnings"] = w
     for d, g in df[ok].groupby("date"):
         g = g.sort_values("reading")
         t = [x for x in g["t_first"] if x is not None]
         if t != sorted(t):
             for i in g.index:
-                df.at[i, "warnings"] = df.at[i, "warnings"] + ["מספרי המערכות (in1/in2/in3) לא לפי סדר שעות המדידה"]
+                df.at[i, "warnings"] = df.at[i, "warnings"] + [W("order", "מספרי המערכות (in1/in2/in3) לא לפי סדר שעות המדידה",
+                                                                  "Set numbers (in1/in2/in3) are not in time order")]
         if len(t) > 1:
             span = (dt.datetime.combine(d, max(t)) - dt.datetime.combine(d, min(t))).total_seconds() / 3600
             if span > 1.5:
                 for i in g.index:
-                    df.at[i, "warnings"] = df.at[i, "warnings"] + [f"המערכות של אותו יום פרושות על {span:.1f} שעות – ייתכן ששם קובץ שגוי"]
+                    df.at[i, "warnings"] = df.at[i, "warnings"] + [W("span", f"המערכות של אותו יום פרושות על {span:.1f} שעות – ייתכן ששם קובץ שגוי",
+                                                                      f"Sets of the same day span {span:.1f} hours – a file name may be wrong")]
         if g["reading"].duplicated().any():
             for i in g.index:
-                df.at[i, "warnings"] = df.at[i, "warnings"] + ["אותו מספר מערכה מופיע פעמיים באותו תאריך"]
+                df.at[i, "warnings"] = df.at[i, "warnings"] + [W("dup_reading_no", "אותו מספר מערכה מופיע פעמיים באותו תאריך",
+                                                                  "The same set number appears twice on this date")]
     # duplicates of raw readings across files
     sig = df[ok][["mag_1", "mag_2", "mag_3", "mag_4", "mark_1", "mark_2"]].round(6).astype(str).agg("|".join, axis=1)
     for s_, g in df[ok].groupby(sig):
         if len(g) > 1:
             for i in g.index:
                 others = ", ".join(df.loc[j, "file"] for j in g.index if j != i)
-                df.at[i, "warnings"] = df.at[i, "warnings"] + [f"קריאות זהות לקובץ {others} – אותו קובץ נשלח בשם אחר?"]
+                df.at[i, "warnings"] = df.at[i, "warnings"] + [W("identical", f"קריאות זהות לקובץ {others} – אותו קובץ נשלח בשם אחר?",
+                                                              f"Readings identical to {others} – same file sent under another name?")]
     # against existing MEAS readings
+    df["status"] = None
+    df["status_text"] = None
     if existing_obs is not None and not existing_obs.empty:
         ex = existing_obs.copy(); ex["d"] = pd.to_datetime(ex["date"]).dt.date
         for i, r in df[ok].iterrows():
@@ -244,20 +267,28 @@ def check_batch(df: pd.DataFrame, existing_obs: pd.DataFrame | None = None, outl
             twin = near[(near["D_dd"] - r["D_dd"]).abs() * 60 < 0.02]
             if not same.empty:
                 diff = (same["D_dd"].iloc[0] - r["D_dd"]) * 60
-                df.at[i, "status"] = "קיים ב-MEAS" + ("" if abs(diff) < 0.02 else f" (ערך שונה ב-{diff:+.2f}')")
+                df.at[i, "status"] = "exists" if abs(diff) < 0.02 else "exists_diff"
+                df.at[i, "status_text"] = "קיים ב-MEAS" + ("" if abs(diff) < 0.02 else f" (ערך שונה ב-{diff:+.2f}')")
             elif not twin.empty:
-                df.at[i, "status"] = f"קיים ב-MEAS בשם {twin['file_id'].iloc[0]}"
-                df.at[i, "warnings"] = df.at[i, "warnings"] + [f"ב-MEAS הקריאה רשומה כ-{twin['file_id'].iloc[0]} ולא {r['file_id']}"]
+                df.at[i, "status"] = "renamed_twin"
+                df.at[i, "status_text"] = f"קיים ב-MEAS בשם {twin['file_id'].iloc[0]}"
+                df.at[i, "warnings"] = df.at[i, "warnings"] + [W("renamed_twin", f"ב-MEAS הקריאה רשומה כ-{twin['file_id'].iloc[0]} ולא {r['file_id']}",
+                                                                 f"MEAS has this reading as {twin['file_id'].iloc[0]}, not {r['file_id']}")]
             else:
-                df.at[i, "status"] = "חדש" if near.empty else "תאריך קיים ב-MEAS (מערכה חדשה)"
+                df.at[i, "status"] = "new" if near.empty else "new_set"
+                df.at[i, "status_text"] = "חדש" if near.empty else "תאריך קיים ב-MEAS (מערכה חדשה)"
             # compare to recent trend: last 60 days median
             rec = ex[(pd.to_datetime(ex["date"]) < pd.Timestamp(r["date"])) &
                      (pd.to_datetime(ex["date"]) > pd.Timestamp(r["date"]) - pd.Timedelta(days=90))]
             if len(rec) >= 3 and abs(r["D_dd"] - rec["D_dd"].median()) * 60 > 4:
-                df.at[i, "warnings"] = df.at[i, "warnings"] + [f"רחוק {(r['D_dd']-rec['D_dd'].median())*60:+.1f}' מחציון 90 הימים הקודמים"]
+                dev = (r['D_dd'] - rec['D_dd'].median()) * 60
+                df.at[i, "warnings"] = df.at[i, "warnings"] + [W("far_from_trend", f"רחוק {dev:+.1f}' מחציון 90 הימים הקודמים",
+                                                                 f"{dev:+.1f}' from the median of the previous 90 days")]
     else:
-        df["status"] = "חדש"
-    df["warnings_text"] = df["warnings"].apply(lambda w: " | ".join(w))
+        df["status"] = "new"
+        df["status_text"] = "חדש"
+    df["warnings_text"] = df["warnings"].apply(lambda w: " | ".join(x["he"] for x in w))
+    df["blocking"] = df["warnings"].apply(lambda w: any(x["code"] in BLOCKING for x in w)) | (df["status"] == "renamed_twin")
     return df
 
 

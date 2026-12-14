@@ -1,0 +1,10 @@
+config.ini
+.venv/
+backups/
+wheels/
+logs_dashboard.txt
+__pycache__/
+*.pyc
+sample_data/
+*.xlsx
+*.xls

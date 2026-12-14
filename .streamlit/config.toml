@@ -1,0 +1,18 @@
+[server]
+headless = true
+port = 8501
+# only this server (Amos works on it via RDP). Org network later: open_to_org_network.bat
+address = "127.0.0.1"
+maxUploadSize = 500
+fileWatcherType = "none"
+enableXsrfProtection = true
+
+[browser]
+gatherUsageStats = false
+serverAddress = "localhost"
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+primaryColor = "#1F4E79"

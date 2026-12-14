@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { QCProvider } from "./api/qc";
+import { LangProvider, initialDirection } from "./i18n";
 
 const theme = createTheme({
   primaryColor: "blue",
@@ -18,8 +19,9 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 60
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <DirectionProvider initialDirection="rtl">
+    <DirectionProvider initialDirection={initialDirection()}>
       <MantineProvider theme={theme}>
+        <LangProvider>
         <QueryClientProvider client={queryClient}>
           <QCProvider>
             <BrowserRouter>
@@ -27,6 +29,7 @@ createRoot(document.getElementById("root")!).render(
             </BrowserRouter>
           </QCProvider>
         </QueryClientProvider>
+        </LangProvider>
       </MantineProvider>
     </DirectionProvider>
   </StrictMode>,

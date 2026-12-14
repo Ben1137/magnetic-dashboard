@@ -1,5 +1,6 @@
 import { Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
+import Calculators from "./pages/Calculators";
 import Overview from "./pages/Overview";
 import Planned from "./pages/Planned";
 import System from "./pages/System";
@@ -11,7 +12,8 @@ export default function App() {
       <Route element={<Layout />}>
         <Route index element={<Overview />} />
         <Route path="system" element={<System />} />
-        {SECTIONS.filter((s) => s.stage > 1).map((s) => (
+        <Route path="calculators" element={<Calculators />} />
+        {SECTIONS.filter((s) => !s.done).map((s) => (
           <Route key={s.path} path={s.path.slice(1)} element={<Planned section={s} />} />
         ))}
         <Route path="*" element={<Overview />} />

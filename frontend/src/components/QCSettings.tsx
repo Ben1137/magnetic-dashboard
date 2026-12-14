@@ -3,36 +3,38 @@ import { IconAdjustments } from "@tabler/icons-react";
 import { useState } from "react";
 import { DEFAULT_QC, useQC } from "../api/qc";
 import type { QC } from "../api/client";
+import { useLang } from "../i18n";
 
 // Outlier-filter parameters. Applied to every page that shows measurements.
 export default function QCSettings() {
   const { qc, setQc } = useQC();
+  const { t } = useLang();
   const [draft, setDraft] = useState<QC>(qc);
   return (
     <Popover width={300} position="bottom-end" shadow="md" onOpen={() => setDraft(qc)}>
       <Popover.Target>
-        <Tooltip label="הגדרות סינון חריגים">
-          <ActionIcon variant="light" size="lg" aria-label="הגדרות סינון חריגים"><IconAdjustments size={20} /></ActionIcon>
+        <Tooltip label={t("הגדרות סינון חריגים", "Outlier filter settings")}>
+          <ActionIcon variant="light" size="lg" aria-label={t("הגדרות סינון חריגים", "Outlier filter settings")}><IconAdjustments size={20} /></ActionIcon>
         </Tooltip>
       </Popover.Target>
       <Popover.Dropdown>
         <Stack gap="xs">
-          <Text fw={600} size="sm">סינון רעשים וחריגים</Text>
+          <Text fw={600} size="sm">{t("סינון רעשים וחריגים", "Noise and outlier filter")}</Text>
           <SegmentedControl
             size="xs"
             value={draft.method}
             onChange={(v) => setDraft({ ...draft, method: v as QC["method"] })}
-            data={[{ value: "mad", label: "חציון נע (MAD)" }, { value: "trend", label: "מגמה" }, { value: "none", label: "ללא" }]}
+            data={[{ value: "mad", label: t("חציון נע (MAD)", "Rolling median (MAD)") }, { value: "trend", label: t("מגמה", "Trend") }, { value: "none", label: t("ללא", "None") }]}
           />
-          <NumberInput size="xs" label="סף (k × MAD)" min={1} max={10} step={0.5} decimalScale={1} value={draft.k}
+          <NumberInput size="xs" label={t("סף (k × MAD)", "Threshold (k × MAD)")} min={1} max={10} step={0.5} decimalScale={1} value={draft.k}
             onChange={(v) => setDraft({ ...draft, k: Number(v) || DEFAULT_QC.k })} />
-          <NumberInput size="xs" label="חלון (ימים)" min={15} max={720} step={15} value={draft.window_days}
+          <NumberInput size="xs" label={t("חלון (ימים)", "Window (days)")} min={15} max={720} step={15} value={draft.window_days}
             onChange={(v) => setDraft({ ...draft, window_days: Number(v) || DEFAULT_QC.window_days })} />
-          <NumberInput size="xs" label="פיזור יומי מרבי (מעלות)" min={0.005} max={0.2} step={0.005} decimalScale={3} value={draft.daily_delta}
-            description={`${(draft.daily_delta * 60).toFixed(2)}' דקות קשת`}
+          <NumberInput size="xs" label={t("פיזור יומי מרבי (מעלות)", "Max daily spread (degrees)")} min={0.005} max={0.2} step={0.005} decimalScale={3} value={draft.daily_delta}
+            description={`${(draft.daily_delta * 60).toFixed(2)}' ${t("דקות קשת", "arcmin")}`}
             onChange={(v) => setDraft({ ...draft, daily_delta: Number(v) || DEFAULT_QC.daily_delta })} />
-          <Button size="xs" onClick={() => setQc(draft)}>החל</Button>
-          <Button size="xs" variant="subtle" onClick={() => { setDraft(DEFAULT_QC); setQc(DEFAULT_QC); }}>ברירת מחדל</Button>
+          <Button size="xs" onClick={() => setQc(draft)}>{t("החל", "Apply")}</Button>
+          <Button size="xs" variant="subtle" onClick={() => { setDraft(DEFAULT_QC); setQc(DEFAULT_QC); }}>{t("ברירת מחדל", "Defaults")}</Button>
         </Stack>
       </Popover.Dropdown>
     </Popover>

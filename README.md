@@ -6,7 +6,7 @@
 ## מבנה (בבנייה, שלב אחרי שלב)
 ```
 backend/      Python: מנוע מודלים (geomag/), קריאת MEAS וקבצי .in, ניתוח, קריגינג, GEM, PostgreSQL (core/, db/)
-frontend/     React + TypeScript (שלב 1 ואילך)
+frontend/     React + TypeScript (Vite, Mantine RTL, Plotly). dist/ נבנה כאן ונשמר בריפו, כך שבשרת אין צורך ב-Node
 server/       קבצי bat להתקנה, הפעלה, גיבוי וסנכרון; create_database.sql; config.example.ini
 docs/         SETUP_geophyse1.md – התקנה על השרת
 legacy/       גרסת Streamlit הראשונה (לעיון, תוסר כשהממשק החדש יכסה הכל)
@@ -15,7 +15,7 @@ legacy/       גרסת Streamlit הראשונה (לעיון, תוסר כשהממ
 ## תוכנית
 | שלב | תוכן |
 |---|---|
-| 0 | בסיס: ליבת Python, סכמת מסד, סקריפטים לשרת (הקומיט הזה) |
+| 0 | בסיס: ליבת Python, סכמת מסד, סקריפטים לשרת |
 | 1 | FastAPI מול PostgreSQL + שלד React, ניווט, מסך סקירה |
 | 2 | מחשבוני NOAA |
 | 3 | קבצי .in, סנכרון תיקייה, הזנת תצפיות |
@@ -27,7 +27,23 @@ legacy/       גרסת Streamlit הראשונה (לעיון, תוסר כשהממ
 
 נתוני המדידה (Meas.xlsx, קבצי .in) **לא** נשמרים בריפו – מעתיקים אותם לשרת בנפרד.
 
+## פיתוח
+```bash
+# שרת (מתוך תיקיית הריפו; צריך config.ini עם חיבור ל-PostgreSQL)
+pip install -r backend/requirements.txt
+cd backend && python -m api            # http://127.0.0.1:8501 , תיעוד API: /api/docs
+
+# ממשק (מחשב פיתוח בלבד)
+cd frontend && npm install
+npm run dev                            # http://127.0.0.1:5173 , מפנה את /api לשרת
+npm run build                          # בונה frontend/dist – לעשות commit לפני push
+```
+
 ## בדיקות
 ```bash
-cd backend && pip install -r requirements.txt && pytest -q
+cd backend && pytest -q    # בדיקות ה-API מדלגות אם אין מסד טעון
 ```
+
+## אבטחה
+השרת מאזין רק ל-127.0.0.1, ועונה רק לבקשות שמופנות ל-localhost. הגדרה אחרת ב-`config.ini` נדחית עד שתהיה כניסה ארגונית (שלב 8).
+`config.ini` (סיסמת המסד) לא נכנס לריפו.

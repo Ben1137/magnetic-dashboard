@@ -1,0 +1,3 @@
+# Only for the legacy Streamlit UI (reference). Not installed on the server.
+streamlit>=1.50
+-r ../../backend/requirements.txt

@@ -44,12 +44,13 @@ def load_data():
         raise HTTPException(503, f"Database unavailable: {ex}")
 
 
-def processed(qc: QCParams):
-    """MeasData + readings with QC flags + daily means + annual product."""
-    md = load_data()
+def processed(qc: QCParams, station: str = "BGY", md=None):
+    """MeasData + readings of one station with QC flags + daily means + annual product."""
+    md = md if md is not None else load_data()
     tol = A.tolerances_from_sheet(md.tolerances)
     dd = qc.daily_delta if qc.daily_delta is not None else tol["DAILY_DELTA"]
-    obs = A.flag_outliers(md.obs, method=qc.method, k=qc.k, window_days=qc.window_days, daily_delta=dd)
+    src = md.obs[md.obs["station"] == station] if "station" in md.obs else md.obs
+    obs = A.flag_outliers(src, method=qc.method, k=qc.k, window_days=qc.window_days, daily_delta=dd)
     if "use_override" in obs:
         ov = obs["use_override"].notna()
         obs.loc[ov, "use"] = obs.loc[ov, "use_override"].astype(bool)
@@ -57,7 +58,7 @@ def processed(qc: QCParams):
         obs.loc[manual_reject, "flag_reason"] = "נפסל ידנית"
         obs.loc[manual_reject, "flag_reason_en"] = "Rejected manually"
     daily = A.daily_means(obs)
-    annual = A.annual_product(daily)
+    annual = A.annual_product(daily, station=station)
     return md, obs, daily, annual, dict(tol, DAILY_DELTA=dd)
 
 

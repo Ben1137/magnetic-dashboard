@@ -2,6 +2,7 @@ import { Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
 import Annual from "./pages/Annual";
 import Calculators from "./pages/Calculators";
+import Compare from "./pages/Compare";
 import FieldFiles from "./pages/FieldFiles";
 import Overview from "./pages/Overview";
 import Planned from "./pages/Planned";
@@ -19,6 +20,7 @@ export default function App() {
         <Route path="field-files" element={<FieldFiles />} />
         <Route path="annual" element={<Annual />} />
         <Route path="report" element={<Report />} />
+        <Route path="compare" element={<Compare />} />
         {SECTIONS.filter((s) => !s.done).map((s) => (
           <Route key={s.path} path={s.path.slice(1)} element={<Planned section={s} />} />
         ))}

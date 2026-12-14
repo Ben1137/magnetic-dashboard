@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { ErrorBox, Loading } from "../components/States";
 import { useLang } from "../i18n";
+import ImportData from "./system/ImportData";
 
 export default function System() {
   const { t, locale } = useLang();
@@ -20,7 +21,7 @@ export default function System() {
     [t("ייבוא אחרון", "Last import"), h.last_import ? new Date(h.last_import * 1000).toLocaleString(locale) : "—"],
   ];
   return (
-    <Stack maw={640}>
+    <Stack maw={900}>
       <Title order={3}>{t("מערכת", "System")}</Title>
       {h.db_error && <Alert color="red" title={t("שגיאת מסד נתונים", "Database error")}>{h.db_error}</Alert>}
       <Paper withBorder radius="md">
@@ -32,6 +33,8 @@ export default function System() {
         {t("הדשבורד מאזין רק ל-127.0.0.1 (מתוך השרת עצמו). פתיחה לרשת הארגונית תיעשה בשלב 8, יחד עם כניסה במשתמש הארגוני.",
           "The dashboard listens on 127.0.0.1 only (from the server itself). Org-network access comes in stage 8, with login by organisational user.")}
       </Alert>
+      <Title order={4} mt="md">{t("ייבוא נתונים", "Import data")}</Title>
+      <ImportData />
     </Stack>
   );
 }

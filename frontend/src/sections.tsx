@@ -26,14 +26,7 @@ export const SECTIONS: Section[] = [
   {
     path: "/report", label: ["דוח שנתי", "Annual report"], icon: IconReportAnalytics, stage: 4, done: true, planned: [] },
   {
-    path: "/compare", label: ["השוואות ומגמות", "Comparisons & trends"], icon: IconTimeline, stage: 5,
-    planned: [
-      ["היסטוריה 1984 ואילך מול מדידות עכשוויות", "History since 1984 vs current measurements"],
-      ["מודל מול מדידה לאורך זמן", "Model vs measurement over time"],
-      ["התאמת מגמה (פולינום + עונתיות)", "Trend fit (polynomial + seasonal)"],
-      ["תחנות שנסגרו: אילת, חרמון, אמציה", "Closed stations: Eilat, Hermon, Amatzia"],
-    ],
-  },
+    path: "/compare", label: ["השוואות ומגמות", "Comparisons & trends"], icon: IconTimeline, stage: 5, done: true, planned: [] },
   {
     path: "/map", label: ["מפה, QGIS וקריגינג", "Map, QGIS & kriging"], icon: IconMap2, stage: 6,
     planned: [

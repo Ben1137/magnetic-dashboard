@@ -221,3 +221,39 @@ export const annualApi = {
     `/api/annual/report/${y}?${qcQuery(qc)}&lang=${lang}&notes=${encodeURIComponent(notes)}`,
   measUrl: (qc: QC) => `/api/annual/export/meas.xlsx?${qcQuery(qc)}`,
 };
+
+// ---------------------------------------------------------------- comparisons + import (stage 5)
+export interface TrendRes { rate_end_arcmin: number; seasonal_amp_arcmin: number[]; rms_arcmin: number; n: number; t_end: number;
+  fit: { date: string; D: number }[]; forecast: { date: string; D: number }[]; daily: { date: string; D: number; resid_arcmin: number }[] }
+export interface MvmRes { models: string[]; daily: Record<string, number | string | null>[]; yearly: Record<string, number | null>[] }
+export interface PeriodStats { n: number; mean: number; std_arcmin: number; values: { date: string; D: number }[] }
+export interface PeriodsRes { a: PeriodStats; b: PeriodStats; diff_arcmin: number; rate_arcmin_per_year: number | null; years_between: number; t: number; p: number }
+export interface HistoryRes {
+  history: { year: number; obs_observatory: number | null; obs_sukka: number | null; model_igrf: number | null }[];
+  annual: { year: number; D_mean: number; rate_prev_arcmin: number | null }[];
+  igrf: { t: number; D: number }[];
+  combined: { year: number; D_mean: number; source: string; rate_prev_arcmin: number | null }[];
+}
+export interface StationRes { code: string; lat: number; lon: number; h_km: number; n_readings: number;
+  annual: { year: number; D_mean: number; n_days: number; igrf: number; station_minus_igrf_arcmin: number; minus_bgy_arcmin?: number | null }[] }
+export interface TableCheck { import_id: string; file: string; issues: string[];
+  summary: { station: string; n: number; new: number; first: string; last: string }[];
+  preview: { station: string; datetime: string; D_dd: number; observer: string | null; note: string | null; exists: boolean }[] }
+
+export const compareApi = {
+  trend: (p: Record<string, number>, qc: QC) => getJson<TrendRes>("/compare/trend", { ...p, ...qc }),
+  mvm: (qc: QC) => getJson<MvmRes>("/compare/model-vs-measured", { ...qc }),
+  periods: (p: Record<string, string>, qc: QC) => getJson<PeriodsRes>("/compare/periods", { ...p, ...qc }),
+  history: (qc: QC) => getJson<HistoryRes>("/compare/history", { ...qc }),
+  stations: (qc: QC) => getJson<StationRes[]>("/compare/stations", { ...qc }),
+  daily: (qc: QC) => getJson<{ date: string; year: number; decimal_year: number; D_dd: number; n: number }[]>("/daily", { ...qc }),
+};
+
+export const importApi = {
+  tableCheck: (file: File, station: string) => {
+    const fd = new FormData(); fd.append("file", file, file.name); fd.append("station", station);
+    return send<TableCheck>("POST", "/import/table/check", undefined, fd);
+  },
+  tableCommit: (import_id: string) => send<{ inserted: number }>("POST", "/import/table/commit", { import_id }),
+  meas: (file: File) => { const fd = new FormData(); fd.append("file", file, file.name); return send<{ result: Record<string, number>; issues: string[] }>("POST", "/import/meas", undefined, fd); },
+};

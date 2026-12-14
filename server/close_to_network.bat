@@ -1,5 +1,7 @@
 @echo off
-REM Back to local-only (127.0.0.1) and remove the firewall rule. Run as Administrator.
+REM Run as administrator. Returns the dashboard to "this server only".
 cd /d %~dp0..
-powershell -NoProfile -Command "(Get-Content .streamlit\config.toml) -replace '^address = .*', 'address = \"127.0.0.1\"' | Set-Content .streamlit\config.toml"
-netsh advfirewall firewall delete rule name="GeoMag dashboard 8501"
+powershell -NoProfile -Command "(Get-Content config.ini) -replace '^host\s*=.*', 'host = 127.0.0.1' | Set-Content config.ini"
+netsh advfirewall firewall delete rule name="GeoMag dashboard 8501" >nul 2>nul
+echo Done. The dashboard is reachable only from this server (restart run_dashboard.bat).
+pause

@@ -1,0 +1,38 @@
+"""
+FastAPI application.  Serves the JSON API under /api and the built React app (frontend/dist) at /.
+Run:  python -m api          (host/port from config.ini [server], default 127.0.0.1:8501)
+"""
+from __future__ import annotations
+
+import os
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from api import __version__
+from api.routers import data, system
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DIST = os.environ.get("GEOMAG_FRONTEND_DIST", os.path.join(ROOT, "frontend", "dist"))
+
+app = FastAPI(title="Magnetic declination system – Survey of Israel", version=__version__,
+              docs_url="/api/docs", openapi_url="/api/openapi.json")
+# Only answer requests addressed to this machine by a local name (blocks DNS-rebinding from a web page).
+# The Vite dev server proxies /api, so no CORS is needed.
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
+app.include_router(system.router)
+app.include_router(data.router)
+
+if os.path.isdir(DIST):
+    app.mount("/assets", StaticFiles(directory=os.path.join(DIST, "assets")), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        if path.startswith("api/"):
+            raise HTTPException(404, "Unknown API path")
+        f = os.path.join(DIST, path)
+        if path and os.path.isfile(f) and os.path.abspath(f).startswith(os.path.abspath(DIST)):
+            return FileResponse(f)
+        return FileResponse(os.path.join(DIST, "index.html"))

@@ -188,3 +188,36 @@ export const observations = {
   setUse: (obs_id: number, use: boolean | null) => send<{ obs_id: number }>("PATCH", `/observations/${obs_id}`, { use }),
   remove: (obs_id: number) => send<{ deleted: number }>("DELETE", `/observations/${obs_id}`),
 };
+
+// ---------------------------------------------------------------- annual product + report (stage 4)
+export interface AnnualRow {
+  year: number; D_mean: number; D_dms: string; D_dm: string; D_median: number; D_std: number | null; D_min: number; D_max: number;
+  n_days: number; n_readings: number; sem_arcmin: number | null; rate_prev_arcmin: number | null; rate_fit_arcmin: number | null;
+  rate_3y_arcmin: number | null; first: string; last: string; coverage_ok: boolean;
+}
+export interface Published { D_mean: number; rate_arcmin: number | null; published: boolean; published_on: string | null; approved_by: string | null; note: string | null }
+export interface AnnualProduct {
+  annual: AnnualRow[]; with_history: { year: number; D_mean: number; source: "history" | "measured"; rate_prev_arcmin: number | null }[];
+  published: Record<string, Published>; tolerances: Record<string, number>;
+}
+export interface YearDetail {
+  year: number;
+  stats: { D_mean: number; D_dms: string; D_dm: string; D_std: number | null; sem_arcmin: number | null; n_days: number; n_readings: number; rate_prev_arcmin: number | null; rate_fit_arcmin: number | null; rate_3y_arcmin: number | null };
+  readings: (Reading & { date: string; julian_day: number; D_d: number; D_m: number; D_s: number; day_spread: number | null; z: number | null })[];
+  daily: { date: string; D_dd: number; n: number; spread: number | null }[];
+  models: { model: string; D: number; delta_arcmin: number; uD: number }[];
+  trend: null | { rate_end_arcmin: number; seasonal_amp_arcmin: number; rms_arcmin: number };
+  published: Published | null;
+}
+
+export const qcQuery = (qc: QC) => new URLSearchParams(Object.entries(qc).map(([k, v]) => [k, String(v)])).toString();
+
+export const annualApi = {
+  product: (qc: QC) => getJson<AnnualProduct>("/annual/product", { ...qc }),
+  year: (y: number, qc: QC) => getJson<YearDetail>(`/annual/year/${y}`, { ...qc }),
+  publish: (y: number, qc: QC, approved_by: string, note: string, published = true) =>
+    send<{ year: number }>("POST", `/annual/year/${y}/publish?${qcQuery(qc)}`, { approved_by, note, published }),
+  reportUrl: (y: number, qc: QC, lang: string, notes: string) =>
+    `/api/annual/report/${y}?${qcQuery(qc)}&lang=${lang}&notes=${encodeURIComponent(notes)}`,
+  measUrl: (qc: QC) => `/api/annual/export/meas.xlsx?${qcQuery(qc)}`,
+};

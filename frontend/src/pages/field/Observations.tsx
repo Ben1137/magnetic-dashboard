@@ -40,11 +40,12 @@ function AddForm() {
   );
 }
 
-function ReadingsTable() {
+export function ReadingsTable({ fixedYear, height = 600 }: { fixedYear?: number; height?: number }) {
   const { t, lang } = useLang();
   const { qc } = useQC();
   const qcl = useQueryClient();
-  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [yearSel, setYear] = useState(String(new Date().getFullYear()));
+  const year = fixedYear ? String(fixedYear) : yearSel;
   const q = useQuery({ queryKey: ["readings", year, qc], queryFn: () => observations.list(Number(year), qc) });
   const setUse = useMutation({ mutationFn: (a: { id: number; use: boolean | null }) => observations.setUse(a.id, a.use), onSuccess: () => qcl.invalidateQueries() });
   const del = useMutation({ mutationFn: (id: number) => observations.remove(id), onSuccess: () => qcl.invalidateQueries() });
@@ -53,7 +54,7 @@ function ReadingsTable() {
     <Paper withBorder p="md" radius="md">
       <Group justify="space-between" mb="sm">
         <Title order={5}>{t("קריאות והחלטות שימוש", "Readings and use decisions")}</Title>
-        <Select w={110} data={years} value={year} onChange={(v) => v && setYear(v)} allowDeselect={false} />
+        {!fixedYear && <Select w={110} data={years} value={year} onChange={(v) => v && setYear(v)} allowDeselect={false} />}
       </Group>
       <Text size="xs" c="dimmed" mb="xs">
         {t("\"אוטומטי\" = לפי סינון החריגים. \"כלול\" / \"פסול\" = החלטה ידנית שגוברת על הסינון ונשמרת במסד.",
@@ -61,7 +62,7 @@ function ReadingsTable() {
       </Text>
       {(setUse.error || del.error) && <ErrorBox error={setUse.error ?? del.error} hint={false} />}
       {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
-        <ScrollArea h={600}>
+        <ScrollArea h={height}>
           <Table striped stickyHeader verticalSpacing={4} miw={760}>
             <Table.Thead>
               <Table.Tr>

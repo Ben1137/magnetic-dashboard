@@ -8,3 +8,6 @@ __pycache__/
 sample_data/
 *.xlsx
 *.xls
+logs/
+server/certs/
+*.key

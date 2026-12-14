@@ -5,21 +5,34 @@ export class ApiError extends Error {
   }
 }
 
+/** Every state-changing request carries this header; the server refuses writes without it (cross-site protection). */
+export const WRITE_HEADERS = { "X-GeoMag": "1" };
+/** Fired when the server says the session is missing or expired; the app then shows the login screen. */
+export const AUTH_EVENT = "geomag:auth";
+
+/** FastAPI `detail`: a string, a validation list, or a bilingual {code, he, en}. */
+export function detailText(d: unknown, fallback: string): string {
+  if (typeof d === "string") return d;
+  if (Array.isArray(d)) return d.map((x: { msg: string }) => x.msg).join("; ");
+  if (d && typeof d === "object" && "he" in d) {
+    const m = d as { he: string; en: string };
+    return document.documentElement.lang === "en" ? m.en : m.he;
+  }
+  return fallback;
+}
+
+async function fail(res: Response): Promise<never> {
+  const b = await res.json().catch(() => ({}));
+  if (res.status === 401) window.dispatchEvent(new Event(AUTH_EVENT));
+  throw new ApiError(res.status, detailText(b.detail, res.statusText));
+}
+
 export async function getJson<T>(path: string, params?: Record<string, string | number | undefined>): Promise<T> {
   const qs = params
     ? "?" + new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString()
     : "";
   const res = await fetch(`/api${path}${qs}`);
-  if (!res.ok) {
-    let detail = res.statusText;
-    try {
-      const body = await res.json();
-      detail = body.detail ?? detail;
-    } catch {
-      /* not json */
-    }
-    throw new ApiError(res.status, detail);
-  }
+  if (!res.ok) return fail(res);
   return res.json() as Promise<T>;
 }
 
@@ -123,10 +136,10 @@ export interface SheetOut { name: string; rows: Record<string, unknown>[]; colum
 export async function downloadExcel(filename: string, sheets: SheetOut[], rtl = false) {
   const res = await fetch("/api/export/excel", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...WRITE_HEADERS },
     body: JSON.stringify({ filename, sheets, rtl }),
   });
-  if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => ({}))).detail ?? res.statusText);
+  if (!res.ok) return fail(res);
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement("a");
   a.href = url;
@@ -157,14 +170,10 @@ export interface Reading {
 async function send<T>(method: string, path: string, body?: unknown, form?: FormData): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method,
-    headers: form ? undefined : { "Content-Type": "application/json" },
+    headers: form ? WRITE_HEADERS : { "Content-Type": "application/json", ...WRITE_HEADERS },
     body: form ?? (body === undefined ? undefined : JSON.stringify(body)),
   });
-  if (!res.ok) {
-    const b = await res.json().catch(() => ({}));
-    const d = b.detail;
-    throw new ApiError(res.status, typeof d === "string" ? d : Array.isArray(d) ? d.map((x: { msg: string }) => x.msg).join("; ") : res.statusText);
-  }
+  if (!res.ok) return fail(res);
   return res.json() as Promise<T>;
 }
 
@@ -350,4 +359,12 @@ export const gemApi = {
   remove: (id: number) => send<{ deleted: number }>("DELETE", `/gem/sessions/${id}`),
   exportUrl: (id: number) => `/api/gem/sessions/${id}/export`,
   sampleUrl: (disturbed: boolean) => `/api/gem/sample?disturbed=${disturbed}`,
+};
+
+// ---------------------------------------------------------------- stage 8: login
+export interface Me { mode: "none" | "password" | "ldap"; user: string | null; role: "editor" | "viewer" | null; ldap_domain: string | null }
+export const authApi = {
+  me: () => getJson<Me>("/auth/me"),
+  login: (user: string, password: string) => send<{ user: string; role: string }>("POST", "/auth/login", { user, password }),
+  logout: () => send<{ ok: boolean }>("POST", "/auth/logout"),
 };

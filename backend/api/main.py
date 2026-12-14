@@ -19,7 +19,7 @@ for _ext in (".js", ".mjs"):
 mimetypes.add_type("text/css", ".css")
 
 from api import __version__
-from api.routers import annual, calc, compare, data, export, maps, observations, raw, system
+from api.routers import annual, calc, compare, data, export, gem, maps, observations, raw, system
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DIST = os.environ.get("GEOMAG_FRONTEND_DIST", os.path.join(ROOT, "frontend", "dist"))
@@ -39,6 +39,7 @@ app.include_router(annual.router)
 app.include_router(compare.router)
 app.include_router(compare.imp)
 app.include_router(maps.router)
+app.include_router(gem.router)
 
 if os.path.isdir(DIST):
     app.mount("/assets", StaticFiles(directory=os.path.join(DIST, "assets")), name="assets")

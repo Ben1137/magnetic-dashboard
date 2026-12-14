@@ -5,6 +5,7 @@ import Calculators from "./pages/Calculators";
 import Compare from "./pages/Compare";
 import FieldFiles from "./pages/FieldFiles";
 import Overview from "./pages/Overview";
+import GemPage from "./pages/GemPage";
 import MapPage from "./pages/MapPage";
 import Planned from "./pages/Planned";
 import Report from "./pages/Report";
@@ -23,6 +24,7 @@ export default function App() {
         <Route path="report" element={<Report />} />
         <Route path="compare" element={<Compare />} />
         <Route path="map" element={<MapPage />} />
+        <Route path="gem" element={<GemPage />} />
         {SECTIONS.filter((s) => !s.done).map((s) => (
           <Route key={s.path} path={s.path.slice(1)} element={<Planned section={s} />} />
         ))}

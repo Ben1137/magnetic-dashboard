@@ -17,6 +17,7 @@ purchased is not known yet (ASSUMPTION - re-check with a real file):
 from __future__ import annotations
 
 import io
+import os
 import re
 
 import numpy as np
@@ -98,6 +99,65 @@ def _normalise(df: pd.DataFrame) -> pd.DataFrame:
     return out.dropna(subset=["F_nT"]).reset_index(drop=True)
 
 
+def status_code(range_nT: float, tol_nT: float) -> str:
+    """ok: within tolerance · marginal: up to 2× · disturbed: more."""
+    return "ok" if range_nT <= tol_nT else ("marginal" if range_nT <= 2 * tol_nT else "disturbed")
+
+
+_DATE_PATTERNS = [
+    (re.compile(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})"), ("y", "m", "d")),
+    (re.compile(r"(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})"), ("d", "m", "y")),
+]
+
+
+def detect_date(data: bytes | str, name: str = "") -> str | None:
+    """Date from the file header (GSM-19 exports write it there) or from a ddmmyy / yymmdd file name.
+    Returns ISO yyyy-mm-dd or None."""
+    import datetime as dt
+    text = data.decode("latin-1", "replace") if isinstance(data, (bytes, bytearray)) else data
+    head = "\n".join(l for l in text.splitlines()[:40] if l.strip()[:1] in "/#;" or re.search(r"[a-zA-Z]", l))
+    for rx, order in _DATE_PATTERNS:
+        m = rx.search(head)
+        if m:
+            v = dict(zip(order, map(int, m.groups())))
+            try:
+                return dt.date(v["y"], v["m"], v["d"]).isoformat()
+            except ValueError:
+                pass
+    m = re.search(r"(?<!\d)(\d{6})(?!\d)", os.path.basename(name))
+    if m:
+        a, b, c = int(m.group(1)[:2]), int(m.group(1)[2:4]), int(m.group(1)[4:])
+        for d, mo, y in ((a, b, c), (c, b, a)):          # ddmmyy (Amos' convention) first, then yymmdd
+            try:
+                return dt.date(2000 + y, mo, d).isoformat()
+            except ValueError:
+                continue
+    return None
+
+
+def rolling_range(df: pd.DataFrame, window_s: float) -> np.ndarray:
+    """Peak-to-peak of F inside ±window/2 around every sample (time_s must be increasing)."""
+    t = df["time_s"].values.astype(float); F = df["F_nT"].values.astype(float)
+    lo = np.searchsorted(t, t - window_s / 2, side="left")
+    hi = np.searchsorted(t, t + window_s / 2, side="right")
+    return np.array([np.ptp(F[a:b]) if b > a else 0.0 for a, b in zip(lo, hi)])
+
+
+def disturbed_intervals(df: pd.DataFrame, win_range: np.ndarray, tol_nT: float) -> list[dict]:
+    """Merge consecutive samples whose window range exceeds the tolerance into [start, end] spans."""
+    bad = win_range > tol_nT
+    out, start = [], None
+    t = df["time_s"].values
+    for i, b in enumerate(bad):
+        if b and start is None:
+            start = i
+        if (not b or i == len(bad) - 1) and start is not None:
+            end = i if b else i - 1
+            out.append({"start_s": float(t[start]), "end_s": float(t[end]), "max_range_nT": float(win_range[start:end + 1].max())})
+            start = None
+    return out
+
+
 def check_disturbance(df: pd.DataFrame, tol_nT=10.0, H=30170.0, min_quality=None) -> dict:
     d = df.copy()
     if min_quality is not None and "sq" in d:
@@ -114,20 +174,20 @@ def check_disturbance(df: pd.DataFrame, tol_nT=10.0, H=30170.0, min_quality=None
         "F_range": rng, "max_jump": float(np.abs(d["jump_nT"]).max()),
         "range_arcmin_equiv": float(nT_to_arcmin(rng, H)), "n_flagged": int(d["flag"].sum()),
         "tol_nT": tol_nT, "tol_arcmin": float(nT_to_arcmin(tol_nT, H)),
-        "status": "תקין ✅" if rng <= tol_nT else ("גבולי ⚠️" if rng <= 2 * tol_nT else "מופרע ❌"),
+        "status": status_code(rng, tol_nT),
     }
     return {"data": d, "summary": summary}
 
 
-def sample_file(seed=1, n=120, base=45233.0, disturbed=False) -> str:
+def sample_file(seed=1, n=120, base=45233.0, disturbed=False, start_h=6.0) -> str:
     """Synthetic GSM-19 style base-station file for demo / testing."""
     rng = np.random.default_rng(seed)
-    t0 = 6 * 3600
+    t0 = int(start_h * 3600)
     lines = ["/Gem Systems GSM-19 demo file (synthetic)", "/time nT sq"]
     for i in range(n):
         t = t0 + i * 10
         f = base + 1.5 * np.sin(i / 25) + rng.normal(0, 0.4)
-        if disturbed and 60 < i < 75:
+        if disturbed and n // 2 < i < n // 2 + 15:
             f += 18
         hh, mm, ss = t // 3600, (t // 60) % 60, t % 60
         lines.append(f"{hh:02d}{mm:02d}{ss:02d}.0 {f:.2f} 99")

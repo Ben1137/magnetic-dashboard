@@ -311,3 +311,43 @@ export const mapApi = {
   layerCommit: (body: { layer_id: string; name_field: string; number_field: string | null; value_field: string; value_kind: "D_dd" | "delta"; epoch: number; source: string }, qc: QC) =>
     send<{ saved: number; skipped: number }>("POST", `/map/layer/commit?${qs(qc)}`, body),
 };
+
+// ---------------------------------------------------------------- stage 7: GEM magnetometer
+export type GemStatus = "ok" | "marginal" | "disturbed";
+export interface GemSummary {
+  n: number; F_median: number; F_mean: number; F_std: number; F_range: number; max_jump: number; range_arcmin_equiv: number;
+  n_flagged: number; tol_nT: number; tol_arcmin: number; status: GemStatus; H_nT: number; window_min: number;
+  max_window_range_nT: number; max_window_range_arcmin: number; window_status: GemStatus; start_s: number; end_s: number;
+  has_clock: boolean; n_intervals: number;
+}
+export interface GemInterval { start_s: number; end_s: number; start: string; end: string; max_range_nT: number }
+export interface GemReading {
+  obs_id: number; time: string; D_dd: number; file_id: string | null; reading: number | null; use_override: boolean | null;
+  gem_range_nT: number | null; n_gem: number; status: GemStatus | "no_gem";
+}
+export interface GemResult {
+  summary: GemSummary; series: { t: number[]; F: number[]; win: number[] }; intervals: GemInterval[]; readings: GemReading[];
+}
+export interface GemFile extends Partial<GemResult> { file: string; idx?: number; date?: string | null; error?: string }
+export interface GemSession {
+  session_id: number; session_date: string; site: string; point_id: number | null; point_name: string | null; instrument: string | null;
+  source_file: string; f_median: number; f_range: number; f_std: number; tol_nt: number; status: GemStatus; note: string | null; n: number;
+}
+export interface GemParams { tol_nT: number; window_min: number; min_quality: number | null; time_offset_h: number; station: string }
+
+export const gemApi = {
+  check: (files: File[], p: GemParams) => {
+    const fd = new FormData();
+    files.forEach((f) => fd.append("files", f, f.name));
+    Object.entries(p).forEach(([k, v]) => v !== null && v !== undefined && fd.append(k, String(v)));
+    return send<{ batch_id: string; files: GemFile[] }>("POST", "/gem/check", undefined, fd);
+  },
+  commit: (batch_id: string, files: { idx: number; date: string; instrument?: string | null; note?: string | null }[]) =>
+    send<{ session_ids: number[] }>("POST", "/gem/commit", { batch_id, files }),
+  sessions: () => getJson<GemSession[]>("/gem/sessions"),
+  session: (id: number, window_min: number, time_offset_h: number) =>
+    getJson<GemResult & { session: Record<string, unknown> }>(`/gem/sessions/${id}`, { window_min, time_offset_h }),
+  remove: (id: number) => send<{ deleted: number }>("DELETE", `/gem/sessions/${id}`),
+  exportUrl: (id: number) => `/api/gem/sessions/${id}/export`,
+  sampleUrl: (disturbed: boolean) => `/api/gem/sample?disturbed=${disturbed}`,
+};

@@ -22,22 +22,9 @@ export const SECTIONS: Section[] = [
   {
     path: "/field-files", label: ["קבצי שטח (.in)", "Field files (.in)"], icon: IconFileImport, stage: 3, done: true, planned: [] },
   {
-    path: "/annual", label: ["מוצר שנתי ובקרת איכות", "Annual product & QC"], icon: IconChartLine, stage: 4,
-    planned: [
-      ["ממוצע שנתי וקצב שינוי", "Annual mean and rate of change"],
-      ["סינון רעשים וחריגים (MAD / מגמה) עם החרגה ידנית", "Noise and outlier filtering (MAD / trend) with manual override"],
-      ["טבלת AVG לכל שנה", "AVG table per year"],
-      ["ייצוא קובץ Excel מעודכן בפורמט MEAS", "Export an updated Excel file in MEAS format"],
-    ],
-  },
+    path: "/annual", label: ["מוצר שנתי ובקרת איכות", "Annual product & QC"], icon: IconChartLine, stage: 4, done: true, planned: [] },
   {
-    path: "/report", label: ["דוח שנתי", "Annual report"], icon: IconReportAnalytics, stage: 4,
-    planned: [
-      ["דוח שנתי להדפסה (HTML/PDF)", "Printable annual report (HTML/PDF)"],
-      ["גרפים וטבלאות סיכום", "Summary charts and tables"],
-      ["השוואה למודלים", "Comparison with models"],
-    ],
-  },
+    path: "/report", label: ["דוח שנתי", "Annual report"], icon: IconReportAnalytics, stage: 4, done: true, planned: [] },
   {
     path: "/compare", label: ["השוואות ומגמות", "Comparisons & trends"], icon: IconTimeline, stage: 5,
     planned: [

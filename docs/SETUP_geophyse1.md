@@ -33,7 +33,7 @@ cd C:\GeoMag\magnetic_dashboard
 
 ## שלב 3 – Python
 מתקינים Python 3.12 64-bit מ-python.org, ומסמנים "Add python.exe to PATH" ו-"py launcher".
-אם אין לשרת אינטרנט: במחשב עם אינטרנט מריצים `make_wheels_offline.bat` ומעתיקים את התיקייה `wheels` לשרת.
+ל-geophyse1 יש אינטרנט, ולכן `install_server.bat` מתקין ישירות מ-pip. רק אם החיבור ייחסם: במחשב עם אינטרנט מריצים `make_wheels_offline.bat` ומעתיקים את התיקייה `wheels` לשרת.
 
 ## שלב 4 – התקנת הדשבורד (פעם אחת)
 לוחצים קליק ימני על **`install_server.bat`** ובוחרים *Run as administrator*. הקובץ:
@@ -62,7 +62,10 @@ cd C:\GeoMag\magnetic_dashboard
 3. הכתובת לעמוס: `http://geophyse1:8501`. החזרה למצב מקומי: `close_to_network.bat`.
 4. מומלץ: לבקש מ-IT תעודת HTTPS ופרוקסי (IIS/ARR) מול הפורט. הסיסמה הארגונית עוברת בטופס הכניסה, ולכן ברשת עדיף להצפין.
 
-הערה: רקע המפה (OpenStreetMap) נטען מהאינטרנט בדפדפן. בלי אינטרנט הנקודות יוצגו בלי רקע.
+הערה: רקע המפה (OpenStreetMap) נטען מהאינטרנט בדפדפן של השרת.
+
+## שפה
+בראש המסך יש מתג **עברית / English**. הבחירה נשמרת בדפדפן, והממשק כולו מתהפך לכיוון המתאים (RTL/LTR).
 
 ## עבודה שוטפת של עמוס (בלי Excel)
 | פעולה | איפה בדשבורד |

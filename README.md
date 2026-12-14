@@ -6,7 +6,7 @@
 ## מבנה (בבנייה, שלב אחרי שלב)
 ```
 backend/      Python: מנוע מודלים (geomag/), קריאת MEAS וקבצי .in, ניתוח, קריגינג, GEM, PostgreSQL (core/, db/)
-frontend/     React + TypeScript (Vite, Mantine RTL, Plotly). dist/ נבנה כאן ונשמר בריפו, כך שבשרת אין צורך ב-Node
+frontend/     React + TypeScript (Vite, Mantine, Plotly), עברית/אנגלית (RTL/LTR). dist/ נבנה כאן ונשמר בריפו, כך שבשרת אין צורך ב-Node
 server/       קבצי bat להתקנה, הפעלה, גיבוי וסנכרון; create_database.sql; config.example.ini
 docs/         SETUP_geophyse1.md – התקנה על השרת
 legacy/       גרסת Streamlit הראשונה (לעיון, תוסר כשהממשק החדש יכסה הכל)
@@ -17,7 +17,7 @@ legacy/       גרסת Streamlit הראשונה (לעיון, תוסר כשהממ
 |---|---|
 | 0 | בסיס: ליבת Python, סכמת מסד, סקריפטים לשרת |
 | 1 | FastAPI מול PostgreSQL + שלד React, ניווט, מסך סקירה |
-| 2 | מחשבוני NOAA |
+| 2 | מחשבוני NOAA (5 + קואורדינטות), ייצוא Excel/PNG, מתג עברית/English |
 | 3 | קבצי .in, סנכרון תיקייה, הזנת תצפיות |
 | 4 | מוצר שנתי, ניפוי רעשים, דוח שנתי |
 | 5 | השוואות ומגמות |

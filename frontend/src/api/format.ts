@@ -18,7 +18,8 @@ export const arcmin = (v: number | null | undefined, digits = 2) =>
 
 export const deg = (v: number, digits = 4) => ltr(`${v.toFixed(digits)}°`);
 
+// dd/mm/yyyy in both languages (Israeli convention)
 export const dateHe = (iso: string) => {
   const d = new Date(iso);
-  return d.toLocaleDateString("he-IL", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" });
 };

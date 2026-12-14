@@ -6,6 +6,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
+import AuthGate from "./components/AuthGate";
 import { QCProvider } from "./api/qc";
 import { LangProvider, initialDirection } from "./i18n";
 
@@ -23,11 +24,13 @@ createRoot(document.getElementById("root")!).render(
       <MantineProvider theme={theme}>
         <LangProvider>
         <QueryClientProvider client={queryClient}>
-          <QCProvider>
-            <BrowserRouter>
-              <App />
-            </BrowserRouter>
-          </QCProvider>
+          <AuthGate>
+            <QCProvider>
+              <BrowserRouter>
+                <App />
+              </BrowserRouter>
+            </QCProvider>
+          </AuthGate>
         </QueryClientProvider>
         </LangProvider>
       </MantineProvider>

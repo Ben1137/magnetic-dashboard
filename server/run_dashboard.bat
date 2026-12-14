@@ -13,7 +13,7 @@ echo [2/3] Sync new measurement files from the raw folder into the database...
 .venv\Scripts\python.exe backend\db\sync_raw_folder.py >> logs_sync.txt 2>&1
 echo     (details in logs_sync.txt)
 
-echo [3/3] Starting dashboard at http://localhost:8501 ...
-start "" /b cmd /c "timeout /t 4 >nul & start http://localhost:8501"
+echo [3/3] Starting the dashboard (the browser opens by itself)...
 set PYTHONPATH=%CD%\backend
+set GEOMAG_OPEN_BROWSER=1
 .venv\Scripts\python.exe -m api >> logs_dashboard.txt 2>&1

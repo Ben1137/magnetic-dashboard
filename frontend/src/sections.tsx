@@ -31,12 +31,7 @@ export const SECTIONS: Section[] = [
     path: "/map", label: ["מפה, QGIS וקריגינג", "Map, QGIS & kriging"], icon: IconMap2, stage: 6, done: true, planned: [],
   },
   {
-    path: "/gem", label: ["מגנטומטר GEM", "GEM magnetometer"], icon: IconWaveSine, stage: 7,
-    planned: [
-      ["טעינת קבצי nT", "Load nT files"],
-      ["בדיקת סף 10 nT ≈ 1'", "10 nT ≈ 1' tolerance check"],
-      ["סימון ימים מופרעים", "Flag disturbed days"],
-    ],
+    path: "/gem", label: ["מגנטומטר GEM", "GEM magnetometer"], icon: IconWaveSine, stage: 7, done: true, planned: [],
   },
   { path: "/system", label: ["מערכת", "System"], icon: IconServer, stage: 1, done: true, planned: [] },
 ];

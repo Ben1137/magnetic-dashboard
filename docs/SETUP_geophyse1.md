@@ -12,22 +12,25 @@ C:\GeoMag\
    Meas.xlsx                ← לייבוא הראשוני
 ```
 
-## שלב 1 – התקנת PostgreSQL 16 + PostGIS
-1. מורידים את ה-Installer של EDB ל-Windows x86-64, גרסה 16: https://www.postgresql.org/download/windows/
+## שלב 1 – התקנת PostgreSQL 19 + PostGIS
+1. מורידים את ה-Installer של EDB ל-Windows x86-64, גרסה 19: https://www.postgresql.org/download/windows/
 2. בהתקנה: לשמור את סיסמת המשתמש `postgres`, פורט 5432, Locale ברירת מחדל.
-3. בסוף ההתקנה נפתח **Stack Builder** ← בוחרים את השרת ← *Spatial Extensions* ← **PostGIS 3.x Bundle for PostgreSQL 16** ← מתקינים.
-   (אם אין לשרת אינטרנט: מורידים במחשב אחר את ה-Installer ואת PostGIS bundle מ-https://download.osgeo.org/postgis/windows/pg16/ ומעבירים.)
+3. בסוף ההתקנה נפתח **Stack Builder** ← בוחרים את השרת ← *Spatial Extensions* ← **PostGIS 3.7 Bundle for PostgreSQL 19** ← מתקינים.
+   (אם אין לשרת אינטרנט: מורידים במחשב אחר את ה-Installer ואת PostGIS bundle מ-https://download.osgeo.org/postgis/windows/pg19/ ומעבירים.)
+
+> **גרסה:** בשרת מותקן PostgreSQL 19. קבצי ה-bat מוצאים לבד את התיקייה `C:\Program Files\PostgreSQL\<גרסה>\bin` (מ-19 עד 14, החדשה ביותר קודם) דרך `server\pg_bin.bat`. אם PostgreSQL הותקן במקום אחר, מגדירים משתנה סביבה `PGBIN` עם תיקיית ה-bin.
+> בהתקנה משאירים את שיטת הסיסמאות ברירת המחדל (SCRAM). PostgreSQL 19 מציג אזהרה על סיסמאות MD5.
 
 התקנה שקטה (אופציונלי, PowerShell כמנהל):
 ```powershell
-.\postgresql-16.x-windows-x64.exe --mode unattended --superpassword "CHANGE_ME_PG" --serverport 5432
+.\postgresql-19.x-windows-x64.exe --mode unattended --superpassword "CHANGE_ME_PG" --serverport 5432
 ```
 
 ## שלב 2 – יצירת המסד והמשתמשים
 עורכים את הסיסמאות בקובץ `server\create_database.sql`, ואז ב-CMD:
 ```bat
 cd C:\GeoMag\magnetic_dashboard
-"C:\Program Files\PostgreSQL\16\bin\psql.exe" -U postgres -f server\create_database.sql
+"C:\Program Files\PostgreSQL\19\bin\psql.exe" -U postgres -f server\create_database.sql
 ```
 נוצרים שלושה משתמשים: `geomag_admin` (בעלים), `geomag_app` (הדשבורד: קריאה וכתיבה), `geomag_read` (QGIS: קריאה בלבד).
 
@@ -121,9 +124,9 @@ Layer → Add PostGIS Layer → חיבור `geophyse1 / geomag / geomag_read` �
 ## גיבוי ושחזור
 `backup_db.bat` רץ כל לילה וגם בכל הפעלה של הדשבורד. הגיבויים נשמרים בתיקייה `backups\`, וגיבויים בני יותר מ-30 יום נמחקים. מומלץ להעתיק את `backups\` גם לכונן רשת.
 כדי שירוץ בלי סיסמה מוסיפים את השורה `localhost:5432:geomag:geomag_admin:PASSWORD` לקובץ `pgpass.conf`.
-שחזור:
+שחזור (רק הסכמה `geomag`; PostGIS עצמו נשאר כמו שהוא). משחזרים עם `pg_restore` של אותה גרסה או חדשה יותר:
 ```bat
-"C:\Program Files\PostgreSQL\16\bin\pg_restore.exe" -U geomag_admin -d geomag --clean backups\geomag_YYYYMMDD.dump
+"C:\Program Files\PostgreSQL\19\bin\pg_restore.exe" -U geomag_admin -d geomag --clean --if-exists -n geomag backups\geomag_YYYYMMDD.dump
 ```
 
 ## טבלאות (schema `geomag`)
@@ -143,5 +146,5 @@ Layer → Add PostGIS Layer → חיבור `geophyse1 / geomag / geomag_read` �
 | v_meas | תצוגה במבנה של גיליונות AVGyyyy |
 | v_daily_mean, v_annual, v_field_points_latest | תצוגות מוכנות |
 
-**נבדק:** על PostgreSQL 16 + PostGIS 3 (Linux, אותה גרסה). ייבוא MEAS הכניס 227 קריאות, 43 שורות היסטוריות, 167 נקודות ו-3 רשתות. ייבוא חוזר הכניס 0 שורות. שישה קבצי `.in` נקשרו לקריאות הקיימות בלי כפילויות.
+**נבדק:** על PostgreSQL 19.0 + PostGIS 3.7.0 (Linux), וגם קודם על PostgreSQL 16. ייבוא MEAS הכניס 227 קריאות, 43 שורות היסטוריות, 167 נקודות ו-3 רשתות. ייבוא חוזר הכניס 0 שורות. שישה קבצי `.in` נקשרו לקריאות הקיימות בלי כפילויות.
 את קבצי ה-bat לא הרצתי בפועל על Windows. סנכרון התיקייה וכניסה עם סיסמה נבדקו על Linux; LDAP לא נבדק, כי צריך את שרת ה-AD של מפ"י.

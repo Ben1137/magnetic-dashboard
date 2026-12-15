@@ -1,6 +1,6 @@
 -- =====================================================================
 --  Geomagnetic / declination database – Survey of Israel (מפ"י)
---  Target: PostgreSQL 14+ with PostGIS 3   (server: geophyse1)
+--  Target: PostgreSQL 14+ with PostGIS 3 (installed on geophyse1: PostgreSQL 19)   (server: geophyse1)
 --  Run:  psql -h geophyse1 -U geomag_admin -d geomag -f schema.sql
 --  Safe to re-run (IF NOT EXISTS everywhere).
 -- =====================================================================

@@ -1,5 +1,5 @@
 -- Run ONCE as the postgres superuser:
---   "C:\Program Files\PostgreSQL\16\bin\psql.exe" -U postgres -f server\create_database.sql
+--   "C:\Program Files\PostgreSQL\19\bin\psql.exe" -U postgres -f server\create_database.sql
 -- Replace the passwords first (and copy the geomag_app password into config.ini).
 CREATE ROLE geomag_admin LOGIN PASSWORD 'CHANGE_ME_ADMIN';
 CREATE ROLE geomag_app   LOGIN PASSWORD 'CHANGE_ME_APP';

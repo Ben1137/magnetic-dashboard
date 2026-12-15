@@ -3,10 +3,12 @@ chcp 65001 >nul
 REM =====================================================================
 REM  Geomagnetic declination system - one-time install on Windows Server
 REM  Run as Administrator from the dashboard folder (e.g. C:\GeoMag\magnetic_dashboard)
-REM  Requires: Python 3.11/3.12 (64-bit) and PostgreSQL 16 + PostGIS already installed
+REM  Requires: Python 3.11/3.12 (64-bit) and PostgreSQL 19 (or 14+) + PostGIS already installed
 REM =====================================================================
 cd /d %~dp0..
-set PSQL="C:\Program Files\PostgreSQL\16\bin\psql.exe"
+call server\pg_bin.bat || (pause & exit /b 1)
+echo     PostgreSQL: %PGBIN%
+set PSQL="%PGBIN%\psql.exe"
 
 echo [1/5] Python virtual environment...
 where py >nul 2>nul || (echo Python not found - install Python 3.12 64-bit first & pause & exit /b 1)

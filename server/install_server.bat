@@ -53,13 +53,21 @@ if exist .venv\Scripts\python.exe (
   )
 )
 if not exist .venv\Scripts\python.exe "%PYEXE%" -m venv .venv || goto :err
+REM The org firewall inspects HTTPS. pip trusts the Windows certificate store; if the firewall's root
+REM certificate is not there (CERTIFICATE_VERIFY_FAILED), export it from the browser (padlock - certificate -
+REM root - export, Base-64) to server\certs\org-ca.pem. It is then used for this .venv (.venv\pip.ini).
+if exist server\certs\org-ca.pem (
+  echo     using org root certificate server\certs\org-ca.pem for pip
+  > .venv\pip.ini echo [global]
+  >> .venv\pip.ini echo cert = %CD%\server\certs\org-ca.pem
+)
 .venv\Scripts\python.exe -m pip install --upgrade pip >nul
 REM --only-binary: never compile anything on the server (only ready-made wheels).
 if exist wheels (
   echo     installing from local wheels folder ^(offline^)
   .venv\Scripts\python.exe -m pip install --only-binary=:all: --no-index --find-links wheels -r backend\requirements.txt || goto :err
 ) else (
-  .venv\Scripts\python.exe -m pip install --only-binary=:all: -r backend\requirements.txt || goto :err
+  .venv\Scripts\python.exe -m pip install --only-binary=:all: -r backend\requirements.txt || goto :sslhelp
 )
 
 echo [2/5] config.ini...
@@ -87,6 +95,14 @@ echo.
 echo Done. Amos starts the system with run_dashboard.bat (desktop shortcut recommended).
 pause
 exit /b 0
+:sslhelp
+echo.
+echo *** pip could not download packages. If the message says CERTIFICATE_VERIFY_FAILED, the org firewall
+echo     inspects HTTPS and its root certificate is not trusted by Python. Export that root certificate
+echo     from the browser ^(Base-64 .cer/.pem^), save it as server\certs\org-ca.pem and run this file again.
+echo     Or copy a "wheels" folder made with server\make_wheels_offline.bat on a PC with open internet.
+pause
+exit /b 1
 :err
 echo *** install failed - see message above ***
 pause

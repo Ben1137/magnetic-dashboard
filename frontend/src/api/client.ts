@@ -7,8 +7,6 @@ export class ApiError extends Error {
 
 /** Every state-changing request carries this header; the server refuses writes without it (cross-site protection). */
 export const WRITE_HEADERS = { "X-GeoMag": "1" };
-/** Fired when the server says the session is missing or expired; the app then shows the login screen. */
-export const AUTH_EVENT = "geomag:auth";
 
 /** FastAPI `detail`: a string, a validation list, or a bilingual {code, he, en}. */
 export function detailText(d: unknown, fallback: string): string {
@@ -23,7 +21,6 @@ export function detailText(d: unknown, fallback: string): string {
 
 async function fail(res: Response): Promise<never> {
   const b = await res.json().catch(() => ({}));
-  if (res.status === 401) window.dispatchEvent(new Event(AUTH_EVENT));
   throw new ApiError(res.status, detailText(b.detail, res.statusText));
 }
 
@@ -359,12 +356,4 @@ export const gemApi = {
   remove: (id: number) => send<{ deleted: number }>("DELETE", `/gem/sessions/${id}`),
   exportUrl: (id: number) => `/api/gem/sessions/${id}/export`,
   sampleUrl: (disturbed: boolean) => `/api/gem/sample?disturbed=${disturbed}`,
-};
-
-// ---------------------------------------------------------------- stage 8: login
-export interface Me { mode: "none" | "password" | "ldap"; user: string | null; role: "editor" | "viewer" | null; ldap_domain: string | null }
-export const authApi = {
-  me: () => getJson<Me>("/auth/me"),
-  login: (user: string, password: string) => send<{ user: string; role: string }>("POST", "/auth/login", { user, password }),
-  logout: () => send<{ ok: boolean }>("POST", "/auth/logout"),
 };

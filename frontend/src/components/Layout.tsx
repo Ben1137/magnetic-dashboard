@@ -1,19 +1,16 @@
-import { ActionIcon, AppShell, Badge, Burger, Group, NavLink, ScrollArea, SegmentedControl, Text, Title, Tooltip } from "@mantine/core";
-import { IconLogout } from "@tabler/icons-react";
+import { AppShell, Badge, Burger, Group, NavLink, ScrollArea, SegmentedControl, Text, Title, Tooltip } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { api } from "../api/client";
 import { useLang, type Lang } from "../i18n";
 import { SECTIONS } from "../sections";
-import { useMe } from "./AuthGate";
 import QCSettings from "./QCSettings";
 
 export default function Layout() {
   const [opened, { toggle, close }] = useDisclosure();
   const { pathname } = useLocation();
   const { t, lang, setLang } = useLang();
-  const { me, logout } = useMe();
   const health = useQuery({ queryKey: ["health"], queryFn: api.health, refetchInterval: 60_000 });
 
   const dbBadge = health.isLoading ? (
@@ -40,13 +37,6 @@ export default function Layout() {
             </Text>
           </Group>
           <Group gap="xs" wrap="nowrap">
-            {me?.user && (
-              <Group gap={4} wrap="nowrap">
-                <Text size="sm" fw={500} className="ltr">{me.user}</Text>
-                {me.role === "viewer" && <Badge size="xs" color="gray" variant="outline">{t("צפייה בלבד", "View only")}</Badge>}
-                <Tooltip label={t("יציאה", "Sign out")}><ActionIcon variant="subtle" color="gray" onClick={logout} aria-label={t("יציאה", "Sign out")}><IconLogout size={18} /></ActionIcon></Tooltip>
-              </Group>
-            )}
             {dbBadge}
             <SegmentedControl size="xs" value={lang} onChange={(v) => setLang(v as Lang)}
               data={[{ value: "he", label: "עברית" }, { value: "en", label: "English" }]} aria-label="Language" />

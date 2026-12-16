@@ -3,12 +3,15 @@
 מערכת לניהול ולניתוח מדידות הדקלינציה בסוכה בבר גיורא (BGY): מסד PostgreSQL/PostGIS, מנוע מודלים מקומי
 (WMM-2025, WMMHR-2025, IGRF-14), ממשק web פנימי שרץ על השרת geophyse1 (Windows Server).
 
+## מדריך למשתמש
+מדריך העבודה לעמוס – מה כל מדד בדשבורד, איך הוא מחושב, ותהליכי עבודה מומלצים: [docs/USER_GUIDE_he.md](docs/USER_GUIDE_he.md)
+
 ## מבנה
 ```
 backend/      Python: מנוע מודלים (geomag/), קריאת MEAS וקבצי .in, ניתוח, קריגינג, GEM, PostgreSQL (core/, db/)
 frontend/     React + TypeScript (Vite, Mantine, Plotly), עברית/אנגלית (RTL/LTR). dist/ נבנה כאן ונשמר בריפו, כך שבשרת אין צורך ב-Node
 server/       קבצי bat להתקנה, הפעלה, גיבוי וסנכרון; create_database.sql; config.example.ini
-docs/         SETUP_geophyse1.md – התקנה על השרת
+docs/         SETUP_geophyse1.md – התקנה על השרת; USER_GUIDE_he.md – מדריך עבודה למשתמש
 ```
 
 ## תוכנית

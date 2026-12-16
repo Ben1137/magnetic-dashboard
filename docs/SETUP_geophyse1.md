@@ -36,7 +36,7 @@ cd C:\GeoMag\magnetic_dashboard
 
 ## שלב 3 – Python
 מתקינים **Python 3.13 64-bit** מ-python.org (Windows installer 64-bit) ומסמנים "py launcher". אפשר גם 3.12 או 3.14.
-**לא Python 3.15:** לחלק מהספריות (pykrige) עוד אין גרסה מוכנה ל-Windows עבור 3.15, ולכן pip מנסה לקמפל אותן. זה דורש מהדר C++ ונחסם במדיניות השרת, עם ההודעה "This operation has been cancelled due to restrictions in effect on this computer". אפשר להשאיר את 3.15 מותקן לצד 3.13. `install_server.bat` בוחר לבד 3.13 (או 3.12/3.14), מוחק `.venv` שנוצר עם גרסה אחרת, ומתקין רק חבילות מוכנות (`--only-binary`), כך ששום דבר לא מקומפל על השרת.
+**לא Python 3.15:** לחלק מהספריות (pykrige) עוד אין גרסה מוכנה ל-Windows עבור 3.15, ולכן pip מנסה לקמפל אותן. זה דורש מהדר C++ ונחסם במדיניות השרת, עם ההודעה "This operation has been cancelled due to restrictions in effect on this computer". אפשר להשאיר את 3.15 מותקן לצד 3.13. `install_server.bat` מוצא לבד 3.13 (או 3.12/3.14), גם בלי py launcher: לפי ארגומנט או משתנה `PYTHON_EXE`, ה-py launcher אם יש, תיקיות ההתקנה הרגילות (`%LocalAppData%\Programs\Python\Python313`, `C:\Program Files\Python313`, `C:\Python313`, Python install manager) ו-`python` שב-PATH. אם Python מותקן במקום אחר: `install_server.bat "D:\...\python.exe"`. הסקריפט מוחק `.venv` שנוצר עם גרסה אחרת, ומתקין רק חבילות מוכנות (`--only-binary`), כך ששום דבר לא מקומפל על השרת.
 ל-geophyse1 יש אינטרנט, ולכן `install_server.bat` מתקין ישירות מ-pip. רק אם החיבור ייחסם: במחשב עם אינטרנט מריצים `make_wheels_offline.bat` ומעתיקים את התיקייה `wheels` לשרת.
 
 ## שלב 4 – התקנת הדשבורד (פעם אחת)
@@ -57,7 +57,7 @@ cd C:\GeoMag\magnetic_dashboard
 
 אפשר לסנכרן גם מתוך הדשבורד, במסך **קבצי שטח (.in)**. "סנכרון אוטומטי" עושה בדיוק את מה שה-bat עושה. "סריקת תיקיית המדידות" מציגה את הקבצים החדשים עם כל הבדיקות, ושם מאשרים ידנית קובץ מעוכב, אחרי תיקון תאריך אם צריך. שם גם מזינים תצפית ידנית ומחליטים אם קריאה נכללת בממוצע.
 
-עדכון גרסה: `git pull` בתיקיית המערכת, ואז הפעלה מחדש של `run_dashboard.bat`. אם השתנה `backend\requirements.txt`, מריצים קודם `.venv\Scripts\python -m pip install --only-binary=:all: -r backend\requirements.txt`.
+עדכון גרסה: `git pull` בתיקיית המערכת (או, כש-git חסום ברשת: מורידים ZIP של הריפו ומעתיקים מעליה, בלי למחוק את `config.ini`, `.venv` ו-`backups`), ואז הפעלה מחדש של `run_dashboard.bat`. אם השתנה `backend\requirements.txt`, מריצים קודם `.venv\Scripts\python -m pip install --only-binary=:all: -r backend\requirements.txt`.
 
 ## גישה מהרשת הארגונית (פורט אחד, בלי כניסה)
 אין ניהול משתמשים ואין מסך כניסה. ברירת המחדל: הדשבורד עונה רק מהשרת עצמו (`host = 127.0.0.1`).

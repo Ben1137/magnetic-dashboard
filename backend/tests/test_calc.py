@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from api.main import app  # noqa: E402
 
-c = TestClient(app)
+c = TestClient(app, headers={"X-GeoMag": "1"})
 BGY = dict(lat=31.729166, lon=35.072222)
 
 

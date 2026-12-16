@@ -45,3 +45,43 @@ def meas_path() -> str | None:
 def raw_folder() -> str | None:
     p = read_config().get("app", "raw_folder", fallback=None)
     return p if p and os.path.isdir(p) else None
+
+
+def set_option(section: str, key: str, value: str | None):
+    """Set (or with value=None remove) one key in config.ini by editing the text, so comments survive."""
+    import re
+    lines = open(CONFIG_PATH, encoding="utf-8").read().splitlines() if os.path.exists(CONFIG_PATH) else []
+    hdr = re.compile(r"^\s*\[(.+?)\]\s*$")
+    keyrx = re.compile(rf"^\s*{re.escape(key)}\s*[=:]", re.I)
+    start = next((i for i, l in enumerate(lines) if (m := hdr.match(l)) and m.group(1).strip().lower() == section.lower()), None)
+    if start is None:
+        if value is not None:
+            lines += ["", f"[{section}]", f"{key} = {value}"]
+    else:
+        end = next((i for i in range(start + 1, len(lines)) if hdr.match(lines[i])), len(lines))
+        hit = next((i for i in range(start + 1, end) if keyrx.match(lines[i])), None)
+        if hit is not None:
+            if value is None:
+                lines.pop(hit)
+            else:
+                lines[hit] = f"{key} = {value}"
+        elif value is not None:
+            lines.insert(start + 1, f"{key} = {value}")
+    with open(CONFIG_PATH, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+
+
+def server_names() -> list[str]:
+    """Names/addresses the dashboard answers to: local names, this server's name/FQDN/IPv4 addresses
+    and anything extra in [server] public_names (blocks DNS-rebinding from a web page)."""
+    import socket
+    names = {"localhost", "127.0.0.1", "[::1]", "testserver"}
+    try:
+        host = socket.gethostname()
+        names |= {host.lower(), socket.getfqdn().lower()}
+        names |= set(socket.gethostbyname_ex(host)[2])
+    except OSError:
+        pass
+    extra = read_config().get("server", "public_names", fallback="")
+    names |= {n.strip().lower() for n in extra.split(",") if n.strip()}
+    return sorted(n for n in names if n)

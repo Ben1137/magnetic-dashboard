@@ -30,8 +30,8 @@ export default function System() {
         </Table>
       </Paper>
       <Alert color="gray" title={t("גישה", "Access")}>
-        {t("הדשבורד מאזין רק ל-127.0.0.1 (מתוך השרת עצמו). פתיחה לרשת הארגונית תיעשה בשלב 8, יחד עם כניסה במשתמש הארגוני.",
-          "The dashboard listens on 127.0.0.1 only (from the server itself). Org-network access comes in stage 8, with login by organisational user.")}
+        {t("אין כניסה במשתמש: כל מי שמגיע לכתובת הדשבורד יכול לצפות ולעדכן. ברירת המחדל היא השרת עצמו בלבד (127.0.0.1). פתיחה לרשת מפ\"י: server\\open_to_org_network.bat (פורט אחד בחומת האש), ובמחשב של עמוס קיצור דרך GeoMag.url.",
+          "No login: anyone who reaches the dashboard address can view and change data. By default only the server itself (127.0.0.1). To open it to the Survey of Israel network run server\\open_to_org_network.bat (one firewall port); Amos gets the GeoMag.url shortcut.")}
       </Alert>
       <Title order={4} mt="md">{t("ייבוא נתונים", "Import data")}</Title>
       <ImportData />

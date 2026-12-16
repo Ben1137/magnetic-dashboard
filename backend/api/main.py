@@ -19,22 +19,20 @@ for _ext in (".js", ".mjs"):
 mimetypes.add_type("text/css", ".css")
 
 from api import __version__
-from api.routers import annual, auth, calc, compare, data, export, gem, maps, observations, raw, system
-from api.security import AuthMiddleware
-from core.config import read_config
+from api.routers import annual, calc, compare, data, export, gem, maps, observations, raw, system
+from api.security import WriteGuardMiddleware
+from core.config import server_names
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DIST = os.environ.get("GEOMAG_FRONTEND_DIST", os.path.join(ROOT, "frontend", "dist"))
 
 app = FastAPI(title="Magnetic declination system – Survey of Israel", version=__version__,
               docs_url="/api/docs", openapi_url="/api/openapi.json")
-# Only answer requests addressed to this machine by a local name or by the names in [server] public_names
+# No login (decided 16/12): access is controlled by [server] host + the one firewall port.
+# Only answer requests addressed to this server by its own names/addresses or [server] public_names
 # (blocks DNS-rebinding from a web page). The Vite dev server proxies /api, so no CORS is needed.
-# Login gate (api/security.py). Added first, so it runs inside the host check.
-app.add_middleware(AuthMiddleware)
-_names = [h.strip().lower() for h in read_config().get("server", "public_names", fallback="").split(",") if h.strip()]
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver", *_names])
-app.include_router(auth.router)
+app.add_middleware(WriteGuardMiddleware)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=server_names())
 app.include_router(system.router)
 app.include_router(data.router)
 app.include_router(calc.router)

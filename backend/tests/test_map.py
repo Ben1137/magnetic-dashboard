@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from api.deps import engine  # noqa: E402
 from api.main import app  # noqa: E402
 
-c = TestClient(app)
+c = TestClient(app, headers={"X-GeoMag": "1"})
 pytestmark = pytest.mark.skipif(not c.get("/api/health").json().get("points"), reason="no field points in the database")
 P = {"epoch": 2025.5, "step": 0.1}
 

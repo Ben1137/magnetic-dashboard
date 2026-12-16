@@ -11,3 +11,4 @@ sample_data/
 logs/
 server/certs/
 *.key
+GeoMag.url

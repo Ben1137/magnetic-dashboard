@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from api.main import app  # noqa: E402
 from core import raw_import as R  # noqa: E402
 
-c = TestClient(app)
+c = TestClient(app, headers={"X-GeoMag": "1"})
 SAMPLES = sorted(glob.glob(os.path.join(os.environ.get("GEOMAG_SAMPLES", "/home/user/magdash/sample_data"), "bgy*.xlsx")))
 needs_samples = pytest.mark.skipif(len(SAMPLES) < 6, reason="sample .in files not available")
 needs_db = pytest.mark.skipif(not c.get("/api/health").json().get("readings"), reason="no loaded database")

@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from api.main import app  # noqa: E402
 
-c = TestClient(app)
+c = TestClient(app, headers={"X-GeoMag": "1"})
 pytestmark = pytest.mark.skipif(not c.get("/api/health").json().get("readings"), reason="no loaded database")
 
 

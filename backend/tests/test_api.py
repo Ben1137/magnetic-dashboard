@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from api.main import app  # noqa: E402
 
-client = TestClient(app)
+client = TestClient(app, headers={"X-GeoMag": "1"})
 health = client.get("/api/health").json()
 needs_db = pytest.mark.skipif(not health.get("db_ok") or not health.get("readings"), reason="no loaded database")
 
@@ -53,3 +53,10 @@ def test_qc_filter_changes_rejections():
 
 def test_bad_qc_param_is_422():
     assert client.get("/api/overview", params={"method": "bogus"}).status_code == 422
+
+
+def test_write_guard_without_login():
+    bare = TestClient(app)
+    assert bare.get("/api/auth/me").status_code == 404          # login removed
+    assert bare.post("/api/raw/sync").status_code == 403         # no X-GeoMag header
+    assert bare.post("/api/raw/sync", headers={"X-GeoMag": "1", "Origin": "http://evil.example.com"}).status_code == 403

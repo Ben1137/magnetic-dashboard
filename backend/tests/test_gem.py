@@ -12,7 +12,7 @@ from api.deps import engine  # noqa: E402
 from api.main import app  # noqa: E402
 from core import gem as G  # noqa: E402
 
-c = TestClient(app)
+c = TestClient(app, headers={"X-GeoMag": "1"})
 
 
 def test_nt_arcmin_rule():

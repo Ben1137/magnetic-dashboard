@@ -14,12 +14,12 @@ import uuid
 from urllib.parse import quote
 
 import pandas as pd
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy import text
 
-from api.deps import engine
+from api.deps import QCParams, engine, processed, qc_params
 from core import config as CFG
 from core import db as DB
 from core import raw_import as R
@@ -216,18 +216,35 @@ def sync():
 
 # --------------------------------------------------------------------------- stored files
 @router.get("/stored")
-def stored(limit: int = 500):
-    q = """SELECT raw_id, obs_id, file_name, folder, file_id, set_date, date_source, t_first, t_last, d_dd, d_independent,
-                  warnings, imported_at, file_bytes IS NOT NULL AS has_file
-           FROM geomag.raw_set ORDER BY set_date DESC NULLS LAST, file_id LIMIT :n"""
+def stored(limit: int = 500, qc: QCParams = Depends(qc_params)):
+    """Stored raw files with the decision on the reading each one produced:
+    in_mean (after QC + manual decision), use_override (manual decision) and removed."""
+    q = """SELECT r.raw_id, r.obs_id, r.file_name, r.folder, r.file_id, r.set_date, r.date_source, r.t_first, r.t_last, r.d_dd,
+                  r.d_independent, r.warnings, r.imported_at, r.file_bytes IS NOT NULL AS has_file,
+                  o.use_override, o.removed_at IS NOT NULL AS removed, o.decision_note
+           FROM geomag.raw_set r LEFT JOIN geomag.observation o USING (obs_id)
+           ORDER BY r.set_date DESC NULLS LAST, r.file_id LIMIT :n"""
     df = pd.read_sql(text(q), engine(), params={"n": int(min(limit, 5000))})
+    try:
+        _, obs, *_ = processed(qc)
+        used = dict(zip(obs["obs_id"], obs["use"]))
+        why = dict(zip(obs["obs_id"], obs["flag_reason"]))
+        why_en = dict(zip(obs["obs_id"], obs["flag_reason_en"]))
+    except Exception:
+        used, why, why_en = {}, {}, {}
     out = []
     for _, r in df.iterrows():
         out.append({"raw_id": int(r["raw_id"]), "obs_id": None if pd.isna(r["obs_id"]) else int(r["obs_id"]),
                     "file_name": r["file_name"], "folder": _n(r["folder"]), "file_id": _n(r["file_id"]),
                     "set_date": r["set_date"].isoformat() if r["set_date"] is not None and not pd.isna(r["set_date"]) else None,
                     "date_source": _n(r["date_source"]), "t_first": _t(r["t_first"]), "D_dd": _n(float(r["d_dd"])),
-                    "warnings": _n(r["warnings"]) or "", "imported_at": str(r["imported_at"])[:19], "has_file": bool(r["has_file"])})
+                    "warnings": _n(r["warnings"]) or "", "imported_at": str(r["imported_at"])[:19], "has_file": bool(r["has_file"]),
+                    "use_override": None if pd.isna(r["use_override"]) else bool(r["use_override"]),
+                    "removed": bool(r["removed"]) if pd.notna(r["removed"]) else False,
+                    "decision_note": _n(r["decision_note"]),
+                    "in_mean": None if pd.isna(r["obs_id"]) or int(r["obs_id"]) not in used else bool(used[int(r["obs_id"])]),
+                    "flag_reason": why.get(int(r["obs_id"]), "") if pd.notna(r["obs_id"]) else "",
+                    "flag_reason_en": why_en.get(int(r["obs_id"]), "") if pd.notna(r["obs_id"]) else ""})
     return out
 
 

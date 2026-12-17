@@ -66,6 +66,22 @@ CREATE TABLE IF NOT EXISTS observation (
 );
 CREATE INDEX IF NOT EXISTS observation_date_idx ON observation (station_id, obs_date);
 ALTER TABLE observation ADD COLUMN IF NOT EXISTS use_override boolean;
+-- removed from the database by Amos (soft delete: hidden from every calculation and list, can be restored)
+ALTER TABLE observation ADD COLUMN IF NOT EXISTS removed_at timestamptz;
+ALTER TABLE observation ADD COLUMN IF NOT EXISTS decision_note text;      -- why the reading was used / excluded / removed
+
+-- every decision taken in the dashboard (and every change that came from a re-imported MEAS workbook)
+CREATE TABLE IF NOT EXISTS decision_log (
+    log_id      bigserial PRIMARY KEY,
+    obs_id      bigint REFERENCES observation ON DELETE CASCADE,
+    action      text NOT NULL,                     -- auto | use | exclude | remove | restore | excel_update
+    old_value   text,
+    new_value   text,
+    reason      text,
+    client      text,                              -- address of the PC that made the change (there is no login)
+    at          timestamptz DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS decision_log_obs_idx ON decision_log (obs_id, at);
 
 -- raw hut files (bgyDDMMYY.inN.xlsx): every reading kept for audit / recomputation
 CREATE TABLE IF NOT EXISTS raw_set (
@@ -228,7 +244,7 @@ CREATE OR REPLACE VIEW v_daily_mean AS
 SELECT s.code AS station, o.obs_date, extract(year FROM o.obs_date)::int AS year,
        avg(o.d_dd) AS d_mean, count(*) AS n, max(o.d_dd) - min(o.d_dd) AS spread
 FROM observation o JOIN station s USING (station_id)
-WHERE coalesce(o.use_override, NOT o.excluded)
+WHERE coalesce(o.use_override, NOT o.excluded) AND o.removed_at IS NULL
 GROUP BY s.code, o.obs_date;
 
 -- looks like Amos' AVGyyyy sheets (one row per reading + daily mean), for Excel users / QGIS
@@ -240,6 +256,7 @@ SELECT s.code AS station, extract(year FROM o.obs_date)::int AS year,
        ob.name AS "Observer", o.note AS "Notes", to_char(o.obs_time, 'HH24:MI') AS "Time",
        coalesce(o.use_override, NOT o.excluded) AS used
 FROM observation o JOIN station s USING (station_id) LEFT JOIN observer ob USING (observer_id)
+WHERE o.removed_at IS NULL
 ORDER BY o.obs_time;
 
 CREATE OR REPLACE VIEW v_annual AS

@@ -42,6 +42,7 @@ export interface Health {
   points?: number;
   last_import?: number | null;
   db_error?: string;
+  schema_missing?: string[];
 }
 
 export interface QC {
@@ -156,10 +157,11 @@ export interface RawFile {
 }
 export interface RawDaily { date: string; n_files: number; n_used: number | null; D_mean: number | null; D_dms: string; spread_arcmin: number | null }
 export interface RawBatch { batch_id: string; source: "upload" | "folder"; files: RawFile[]; daily: RawDaily[]; folder?: string; files_in_folder?: number }
-export interface StoredRaw { raw_id: number; obs_id: number | null; file_name: string; folder: string | null; file_id: string | null; set_date: string | null; date_source: string | null; t_first: string | null; D_dd: number | null; warnings: string; imported_at: string; has_file: boolean }
+export interface StoredRaw { raw_id: number; obs_id: number | null; file_name: string; folder: string | null; file_id: string | null; set_date: string | null; date_source: string | null; t_first: string | null; D_dd: number | null; warnings: string; imported_at: string; has_file: boolean;
+  use_override: boolean | null; removed: boolean; decision_note: string | null; in_mean: boolean | null; flag_reason: string; flag_reason_en: string }
 export interface SyncRes { files: number; new_files: number; new_readings: number; held: number; held_files?: string[]; log: string[] }
 export interface Reading {
-  obs_id: number; use_override: boolean | null; source_file: string | null; datetime: string; D_dd: number;
+  obs_id: number; use_override: boolean | null; decision_note?: string | null; source_file: string | null; datetime: string; D_dd: number;
   observer: string | null; file_id: string | null; reading: number | null; excluded: boolean; note: string | null;
   flag_reason: string; flag_reason_en: string; use: boolean;
 }
@@ -184,16 +186,27 @@ export const raw = {
   commit: (batch_id: string, include: number[], date_override: Record<number, string>, observer: string | null) =>
     send<{ saved_files: number; new_readings: number }>("POST", "/raw/commit", { batch_id, include, date_override, observer }),
   sync: () => send<SyncRes>("POST", "/raw/sync"),
-  stored: () => getJson<StoredRaw[]>("/raw/stored"),
+  stored: (qc?: QC) => getJson<StoredRaw[]>("/raw/stored", qc ? { ...qc } : undefined),
 };
 
 export const observations = {
   list: (year: number | undefined, qc: QC) => getJson<Reading[]>("/readings", { year, ...qc }),
   add: (o: { date: string; time: string; D: string; observer?: string; file_id?: string; reading?: number | null; note?: string }) =>
     send<{ inserted: number; D_dd: number; D_dms: string }>("POST", "/observations", o),
-  setUse: (obs_id: number, use: boolean | null) => send<{ obs_id: number }>("PATCH", `/observations/${obs_id}`, { use }),
+  setUse: (obs_id: number, use: boolean | null, reason?: string) => send<{ obs_id: number }>("PATCH", `/observations/${obs_id}`, { use, reason }),
   remove: (obs_id: number) => send<{ deleted: number }>("DELETE", `/observations/${obs_id}`),
+  decide: (obs_ids: number[], action: DecisionAction, reason?: string) =>
+    send<{ changed: number }>("POST", "/observations/decide", { obs_ids, action, reason: reason || undefined }),
+  removed: () => getJson<RemovedReading[]>("/observations/removed"),
+  log: (obs_id?: number) => getJson<DecisionLog[]>("/observations/log", { obs_id }),
 };
+
+export type DecisionAction = "auto" | "use" | "exclude" | "remove" | "restore";
+export interface RemovedReading { obs_id: number; datetime: string; D_dd: number; D_dms: string; file_id: string; source_file: string | null; removed_at: string; reason: string | null }
+export interface DecisionLog {
+  log_id: number; obs_id: number | null; action: DecisionAction | "excel_update"; old: string | null; new: string | null;
+  reason: string | null; client: string | null; at: string; file_id: string | null; date: string | null; D_dd: number | null;
+}
 
 // ---------------------------------------------------------------- annual product + report (stage 4)
 export interface AnnualRow {

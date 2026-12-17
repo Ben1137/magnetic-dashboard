@@ -46,7 +46,7 @@ def test_grid_shape_and_limit():
 def test_compass_and_convergence():
     r = c.get("/api/calc/compass", params={**BGY, "bearing": 359, "date": "2026-06-01"}).json()
     assert abs(r["true_bearing"] - (359 + r["D"]) % 360) < 1e-9
-    assert 0 < r["convergence"] < 0.2
+    assert -0.2 < r["convergence"] < 0    # Bar Giora is west of the ITM central meridian
     assert abs(r["grid_bearing"] - (r["true_bearing"] - r["convergence"]) % 360) < 1e-9
 
 

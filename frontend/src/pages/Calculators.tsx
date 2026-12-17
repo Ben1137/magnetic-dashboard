@@ -7,6 +7,7 @@ import DeclinationCalc from "./calc/DeclinationCalc";
 import FieldCalc from "./calc/FieldCalc";
 import GridCalc from "./calc/GridCalc";
 import HistoricCalc from "./calc/HistoricCalc";
+import NorthsCalc from "./calc/NorthsCalc";
 
 const TABS = [
   { key: "declination", label: ["דקלינציה", "Declination"], el: <DeclinationCalc /> },
@@ -14,6 +15,7 @@ const TABS = [
   { key: "field", label: ["שדה מגנטי", "Magnetic field"], el: <FieldCalc /> },
   { key: "grid", label: ["רשת רכיבים", "Component grid"], el: <GridCalc /> },
   { key: "compass", label: ["תיקון מצפן", "Correct my compass"], el: <CompassCalc /> },
+  { key: "norths", label: ["שלושת הצפונים", "Three norths"], el: <NorthsCalc /> },
   { key: "coords", label: ["קואורדינטות", "Coordinates"], el: <CoordsCalc /> },
 ] as const;
 

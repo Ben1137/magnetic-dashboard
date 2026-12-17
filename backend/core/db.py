@@ -185,6 +185,7 @@ def read_all(eng):
     if not g.empty:
         md.grid = g.pivot_table(index=["node", "lon", "lat"], columns="col", values="value").reset_index()
     md.sheets = ["PostgreSQL"]
+    md.kp = read_kp(eng)
     return md
 
 
@@ -239,7 +240,7 @@ def decision_log(eng, obs_id: int | None = None, limit: int = 200) -> pd.DataFra
     return pd.read_sql(text(q), eng, params={"o": obs_id, "n": int(limit)})
 
 
-SCHEMA_CHECKS = [("observation", "removed_at"), ("decision_log", "log_id")]
+SCHEMA_CHECKS = [("observation", "removed_at"), ("decision_log", "log_id"), ("space_weather_kp", "kp"), ("kp_forecast", "kp")]
 
 
 def missing_schema(eng) -> list[str]:
@@ -335,3 +336,49 @@ def db_status(eng) -> dict:
                                       SELECT 'raw_files', count(*) FROM geomag.raw_set UNION ALL
                                       SELECT 'points', count(*) FROM geomag.field_point UNION ALL
                                       SELECT 'last_import', extract(epoch FROM max(imported_at))::bigint FROM geomag.import_batch""")).fetchall())
+
+
+# ----------------------------------------------------------------------------- space weather
+def store_kp(eng, df: pd.DataFrame) -> int:
+    """Upsert 3-hourly Kp/ap. A definitive GFZ value is never replaced by a nowcast/SWPC value."""
+    if df is None or df.empty:
+        return 0
+    rows = [dict(t=pd.Timestamp(r.t_utc).to_pydatetime(), kp=_f(r.Kp), ap=_f(getattr(r, "ap", None)),
+                 st=str(getattr(r, "status", "") or ""), src=str(getattr(r, "source", "") or "")) for r in df.itertuples()]
+    with eng.begin() as c:
+        c.execute(text("""INSERT INTO geomag.space_weather_kp(t_utc, kp, ap, status, source) VALUES (:t,:kp,:ap,:st,:src)
+                          ON CONFLICT (t_utc) DO UPDATE SET kp=EXCLUDED.kp, ap=coalesce(EXCLUDED.ap, space_weather_kp.ap),
+                              status=EXCLUDED.status, source=EXCLUDED.source, fetched_at=now()
+                          WHERE space_weather_kp.status IS DISTINCT FROM 'def' OR EXCLUDED.status = 'def'"""), rows)
+    return len(rows)
+
+
+def read_kp(eng, start=None, end=None) -> pd.DataFrame:
+    try:
+        df = pd.read_sql(text("""SELECT t_utc, kp AS "Kp", ap, status, source FROM geomag.space_weather_kp
+                                 WHERE (CAST(:a AS timestamp) IS NULL OR t_utc >= :a) AND (CAST(:b AS timestamp) IS NULL OR t_utc <= :b)
+                                 ORDER BY t_utc"""), eng, params={"a": start, "b": end})
+    except Exception:
+        return pd.DataFrame(columns=["t_utc", "Kp", "ap", "status", "source"])
+    df["t_utc"] = pd.to_datetime(df["t_utc"])
+    return df
+
+
+def store_forecast(eng, fc: pd.DataFrame) -> int:
+    if fc is None or fc.empty:
+        return 0
+    rows = [dict(t=pd.Timestamp(r.t_utc).to_pydatetime(), kp=_f(r.Kp), k=r.kind, g=r.noaa_scale if isinstance(r.noaa_scale, str) else None) for r in fc.itertuples()]
+    with eng.begin() as c:
+        c.execute(text("""INSERT INTO geomag.kp_forecast(t_utc, kp, kind, noaa_scale) VALUES (:t,:kp,:k,:g)
+                          ON CONFLICT (t_utc) DO UPDATE SET kp=EXCLUDED.kp, kind=EXCLUDED.kind, noaa_scale=EXCLUDED.noaa_scale, fetched_at=now()"""), rows)
+    return len(rows)
+
+
+def read_forecast(eng, since=None) -> pd.DataFrame:
+    try:
+        df = pd.read_sql(text("""SELECT t_utc, kp AS "Kp", kind, noaa_scale, fetched_at FROM geomag.kp_forecast
+                                 WHERE CAST(:s AS timestamp) IS NULL OR t_utc >= :s ORDER BY t_utc"""), eng, params={"s": since})
+    except Exception:
+        return pd.DataFrame(columns=["t_utc", "Kp", "kind", "noaa_scale", "fetched_at"])
+    df["t_utc"] = pd.to_datetime(df["t_utc"])
+    return df

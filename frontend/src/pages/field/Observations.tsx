@@ -76,7 +76,8 @@ export function ReadingsTable({ fixedYear, height = 600 }: { fixedYear?: number;
                 const reason = lang === "he" ? r.flag_reason : r.flag_reason_en;
                 return (
                   <Table.Tr key={r.obs_id}>
-                    <Table.Td>{dateHe(r.datetime)} <Text span size="xs" c="dimmed" className="ltr">{r.datetime.slice(11, 16)}</Text></Table.Td>
+                    <Table.Td>{dateHe(r.datetime)} <Text span size="xs" c="dimmed" className="ltr">{r.datetime.slice(11, 16)}</Text>
+                      {r.storm && <Tooltip label={t("מדד סערה בזמן המדידה", "Storm index at the reading time")}><Badge ms={4} size="xs" color={r.storm === "severe" ? "red" : "yellow"} className="ltr">Kp {r.kp?.toFixed(1)}</Badge></Tooltip>}</Table.Td>
                     <Table.Td className="ltr"><Text size="sm">{r.file_id ?? ""}</Text>{r.source_file === "manual entry" && <Badge size="xs" variant="outline">{t("ידני", "manual")}</Badge>}</Table.Td>
                     <Table.Td className="ltr">{dms(r.D_dd)}</Table.Td>
                     <Table.Td>

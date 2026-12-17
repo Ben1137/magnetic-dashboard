@@ -50,6 +50,8 @@ export interface QC {
   k: number;
   window_days: number;
   daily_delta: number;
+  /** storm filter: readings taken at Kp >= kp_max are left out (0 = off) */
+  kp_max: number;
 }
 
 export interface Kpi {
@@ -164,6 +166,7 @@ export interface Reading {
   obs_id: number; use_override: boolean | null; decision_note?: string | null; source_file: string | null; datetime: string; D_dd: number;
   observer: string | null; file_id: string | null; reading: number | null; excluded: boolean; note: string | null;
   flag_reason: string; flag_reason_en: string; use: boolean;
+  kp?: number | null; storm?: "" | "warn" | "severe"; noaa_scale?: string | null;
 }
 
 async function send<T>(method: string, path: string, body?: unknown, form?: FormData): Promise<T> {
@@ -369,4 +372,28 @@ export const gemApi = {
   remove: (id: number) => send<{ deleted: number }>("DELETE", `/gem/sessions/${id}`),
   exportUrl: (id: number) => `/api/gem/sessions/${id}/export`,
   sampleUrl: (disturbed: boolean) => `/api/gem/sample?disturbed=${disturbed}`,
+};
+
+// ---------------------------------------------------------------- round 1: space weather (Kp / ap)
+export type StormLevel = "" | "warn" | "severe";
+export interface SWStatus {
+  n: number; first: string | null; last: string | null; fetched_at: string | null; n_definitive: number; last_definitive: string | null;
+  forecast_fetched_at: string | null; forecast_until: string | null; internet: boolean; timezone: string; kp_warn: number; kp_severe: number;
+}
+export interface KpPoint { t_utc: string; Kp: number; ap?: number | null; status?: string; source?: string; kind?: string; noaa_scale?: string | null }
+export interface ForecastDay { date: string; kp_max: number; kp_morning_max: number | null; noaa_scale: string | null; kind: string; advice: "go" | "caution" | "no_go" }
+export interface Forecast { series: KpPoint[]; days: ForecastDay[]; upcoming: ForecastDay[]; fetched_at: string | null; error: string | null; kp_warn: number; kp_severe: number }
+export interface KpReading {
+  obs_id: number; datetime: string; t_utc: string; D_dd: number; file_id: string | null; observer: string | null; kp: number | null; ap: number | null;
+  kp_day_max: number | null; kp_source: string; storm: StormLevel; noaa_scale: string | null; use: boolean; use_override: boolean | null;
+  flag_reason: string; flag_reason_en: string;
+}
+export const spaceWeather = {
+  status: () => getJson<SWStatus>("/spaceweather/status"),
+  sync: () => send<{ kp_values: number; forecast_values: number; errors: string[]; log: string[] }>("POST", "/spaceweather/sync"),
+  forecast: () => getJson<Forecast>("/spaceweather/forecast"),
+  kp: (start: string, end: string, qc: QC) => getJson<{ kp: KpPoint[]; readings: KpReading[] }>("/spaceweather/kp", { start, end, ...qc }),
+  readings: (year: number | undefined, qc: QC) =>
+    getJson<{ summary: { n: number; with_kp: number; warn: number; severe: number; suggest_exclude: number }; rows: KpReading[]; suggest_exclude: number[] }>(
+      "/spaceweather/readings", { year, ...qc }),
 };

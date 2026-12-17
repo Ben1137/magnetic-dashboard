@@ -14,7 +14,7 @@ from geomag import engine as E
 router = APIRouter(prefix="/api", tags=["data"])
 
 READING_COLS = ["obs_id", "use_override", "decision_note", "source_file", "datetime", "D_dd", "D_d", "D_m", "D_s", "observer", "file_id", "reading", "source_sheet",
-                "excluded", "note", "day_spread", "z", "flag_reason", "flag_reason_en", "use"]
+                "excluded", "note", "day_spread", "z", "kp", "storm", "noaa_scale", "flag_reason", "flag_reason_en", "use"]
 
 
 @router.get("/readings")

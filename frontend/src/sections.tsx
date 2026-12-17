@@ -1,7 +1,7 @@
 // Navigation map. `stage` = the PR in which the page gets its real content.
 import {
   IconCalculator, IconChartLine, IconFileImport, IconGauge, IconMap2, IconReportAnalytics,
-  IconServer, IconTimeline, IconWaveSine,
+  IconServer, IconSun, IconTimeline, IconWaveSine,
 } from "@tabler/icons-react";
 import type { ComponentType } from "react";
 
@@ -33,5 +33,6 @@ export const SECTIONS: Section[] = [
   {
     path: "/gem", label: ["מגנטומטר GEM", "GEM magnetometer"], icon: IconWaveSine, stage: 7, done: true, planned: [],
   },
+  { path: "/space-weather", label: ["מזג אוויר חללי (Kp)", "Space weather (Kp)"], icon: IconSun, stage: 9, done: true, planned: [] },
   { path: "/system", label: ["מערכת", "System"], icon: IconServer, stage: 1, done: true, planned: [] },
 ];

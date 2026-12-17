@@ -14,6 +14,8 @@ DEFAULT_TOL = {
     "DAILY_DELTA": 0.025,          # deg, max spread between readings of the same day
     "MODEL_VS_MEAS": 0.30,         # deg
     "ANNUAL_CHANGE_MAX": 0.10,     # deg / year
+    "KP_WARN": 4.0,                # Kp at the reading time from which it is flagged
+    "KP_SEVERE": 6.0,              # Kp from which exclusion is suggested (G2+)
 }
 
 
@@ -28,6 +30,8 @@ def tolerances_from_sheet(tol_df: pd.DataFrame | None) -> dict:
                 t["MODEL_VS_MEAS"] = float(r["max"])
             elif p.startswith("ANNUAL CHANGE") and pd.notna(r["max"]):
                 t["ANNUAL_CHANGE_MAX"] = float(r["max"])
+            elif p in ("KP_WARN", "KP_SEVERE") and pd.notna(r["min"]):
+                t[p] = float(r["min"])
     return t
 
 

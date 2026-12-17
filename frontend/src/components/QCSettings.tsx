@@ -33,6 +33,9 @@ export default function QCSettings() {
           <NumberInput size="xs" label={t("פיזור יומי מרבי (מעלות)", "Max daily spread (degrees)")} min={0.005} max={0.2} step={0.005} decimalScale={3} value={draft.daily_delta}
             description={`${(draft.daily_delta * 60).toFixed(2)}' ${t("דקות קשת", "arcmin")}`}
             onChange={(v) => setDraft({ ...draft, daily_delta: Number(v) || DEFAULT_QC.daily_delta })} />
+          <NumberInput size="xs" label={t("סינון סערות: לא לכלול קריאות ב-Kp ≥", "Storm filter: leave out readings at Kp ≥")} min={0} max={9} step={1} decimalScale={2}
+            value={draft.kp_max} description={draft.kp_max ? t("קריאה ידנית \"כלול\" גוברת על הסינון", "A manual \"Use\" overrides the filter") : t("0 = כבוי (ברירת מחדל)", "0 = off (default)")}
+            onChange={(v) => setDraft({ ...draft, kp_max: Number(v) || 0 })} />
           <Button size="xs" onClick={() => setQc(draft)}>{t("החל", "Apply")}</Button>
           <Button size="xs" variant="subtle" onClick={() => { setDraft(DEFAULT_QC); setQc(DEFAULT_QC); }}>{t("ברירת מחדל", "Defaults")}</Button>
         </Stack>

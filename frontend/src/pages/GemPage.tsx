@@ -6,6 +6,7 @@ import { useSearchParams } from "react-router-dom";
 import { gemApi, type GemFile, type GemParams } from "../api/client";
 import { ErrorBox, Loading } from "../components/States";
 import { useLang } from "../i18n";
+import SiteCheck from "./gem/SiteCheck";
 import GemResultView, { StatusBadge } from "./gem/GemResultView";
 
 const DEFAULT: GemParams = { tol_nT: 10, window_min: 10, min_quality: null, time_offset_h: 0, station: "BGY" };
@@ -171,9 +172,11 @@ export default function GemPage() {
       <Tabs value={tab} onChange={(v) => v && setSp({ tab: v }, { replace: true })} keepMounted={false}>
         <Tabs.List>
           <Tabs.Tab value="check">{t("בדיקת קבצים", "Check files")}</Tabs.Tab>
+          <Tabs.Tab value="site">{t("בדיקת אתר ב-5 נקודות", "5-point site check")}</Tabs.Tab>
           <Tabs.Tab value="sessions">{t("מפגשים שמורים וימים מופרעים", "Saved sessions & disturbed days")}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="check" pt="md"><CheckFiles /></Tabs.Panel>
+        <Tabs.Panel value="site" pt="md"><SiteCheck /></Tabs.Panel>
         <Tabs.Panel value="sessions" pt="md"><Sessions /></Tabs.Panel>
       </Tabs>
     </Stack>

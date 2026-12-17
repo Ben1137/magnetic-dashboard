@@ -481,3 +481,28 @@ export interface DesignRes {
 export const designApi = {
   run: (p: KrigeParams, o: DesignOpts, qc: QC) => getJson<DesignRes>("/map/krige/design", { ...p, ...o, ...qc }),
 };
+
+// ---------------------------------------------------------------- round 1: GEM 5-point site check
+export type SitePos = "C" | "N" | "E" | "S" | "W" | "C2";
+export type SiteReadings = Partial<Record<SitePos, { values: (number | null)[]; t?: string | null }>>;
+export interface SiteCheckBody {
+  readings: SiteReadings; distance_m: number; tol_nT: number; date?: string; site?: string; point_id?: number | null; station?: string | null;
+  itm_e?: number | null; itm_n?: number | null; operator?: string; instrument?: string; note?: string;
+}
+export interface SiteRow { pos: SitePos; F: number; drift_corr_nT: number; dF_nT: number; abs_dF_nT: number; n: number; spread_nT: number; dx: number; dy: number; status: "pass" | "marginal" | "fail" }
+export interface SiteEval {
+  complete: boolean; missing?: SitePos[]; points: Record<string, { mean: number; n: number; spread: number; t: number | null }>;
+  rows?: SiteRow[]; status?: "pass" | "marginal" | "fail"; max_dF_nT?: number; worst?: SitePos;
+  gradient_nT_m?: { east: number; north: number; total: number; azimuth_deg: number }; range_nT?: number; dD_arcmin_max?: number;
+  drift_total_nT?: number | null; drift_ok?: boolean | null; unstable?: string[]; tol_nT?: number; distance_m?: number; check_id?: number;
+}
+export interface SiteCheckRow extends Record<string, unknown> {
+  check_id: number; created_at: string; check_time: string | null; site: string | null; point_id: number | null; itm_e: number | null; itm_n: number | null;
+  distance_m: number; tol_nt: number; operator: string | null; instrument: string | null; status: string; max_df_nt: number; gradient_nt_m: number; drift_nt: number | null; note: string | null;
+}
+export const siteCheckApi = {
+  evaluate: (b: SiteCheckBody) => send<SiteEval>("POST", "/gem/sitecheck/evaluate", b),
+  save: (b: SiteCheckBody) => send<SiteEval>("POST", "/gem/sitecheck", b),
+  list: () => getJson<SiteCheckRow[]>("/gem/sitecheck"),
+  remove: (id: number) => send<{ deleted: number }>("DELETE", `/gem/sitecheck/${id}`),
+};

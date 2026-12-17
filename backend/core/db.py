@@ -247,7 +247,7 @@ def decision_log(eng, obs_id: int | None = None, limit: int = 200) -> pd.DataFra
     return pd.read_sql(text(q), eng, params={"o": obs_id, "n": int(limit)})
 
 
-SCHEMA_CHECKS = [("observation", "removed_at"), ("decision_log", "log_id"), ("space_weather_kp", "kp"), ("kp_forecast", "kp"), ("sq_curve", "dd_arcmin"), ("ref_obs_minute", "d_deg"), ("ref_obs_day", "n_minutes")]
+SCHEMA_CHECKS = [("observation", "removed_at"), ("decision_log", "log_id"), ("space_weather_kp", "kp"), ("kp_forecast", "kp"), ("sq_curve", "dd_arcmin"), ("ref_obs_minute", "d_deg"), ("ref_obs_day", "n_minutes"), ("site_check", "readings")]
 
 
 def missing_schema(eng) -> list[str]:

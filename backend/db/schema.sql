@@ -274,6 +274,30 @@ CREATE TABLE IF NOT EXISTS gem_reading (
     PRIMARY KEY (session_id, seq)
 );
 
+-- GEM 5-point site check (centre + N/E/S/W, optional closing centre reading)
+CREATE TABLE IF NOT EXISTS site_check (
+    check_id     serial PRIMARY KEY,
+    created_at   timestamptz DEFAULT now(),
+    check_time   timestamptz,
+    site         text,
+    station_id   integer REFERENCES station,
+    point_id     integer REFERENCES field_point ON DELETE SET NULL,
+    itm_e        double precision,
+    itm_n        double precision,
+    distance_m   double precision,
+    tol_nt       double precision,
+    operator     text,
+    instrument   text,
+    status       text,
+    max_df_nt    double precision,
+    gradient_nt_m double precision,
+    drift_nt     double precision,
+    readings     jsonb,
+    result       jsonb,
+    note         text,
+    client       text
+);
+
 -- ---------------------------------------------------------------- published annual product
 CREATE TABLE IF NOT EXISTS annual_product (
     station_id      integer REFERENCES station,

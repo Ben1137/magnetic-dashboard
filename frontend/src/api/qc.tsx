@@ -2,7 +2,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { QC } from "./client";
 
-export const DEFAULT_QC: QC = { method: "mad", k: 3.5, window_days: 120, daily_delta: 0.025 };
+export const DEFAULT_QC: QC = { method: "mad", k: 3.5, window_days: 120, daily_delta: 0.025, kp_max: 0 };
 
 const Ctx = createContext<{ qc: QC; setQc: (q: QC) => void }>({ qc: DEFAULT_QC, setQc: () => {} });
 

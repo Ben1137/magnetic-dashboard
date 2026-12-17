@@ -10,6 +10,7 @@ from fastapi import HTTPException, Query
 from core import analysis as A
 from core import config as CFG
 from core import db as DB
+from core import spaceweather as SW
 
 
 @lru_cache(maxsize=1)
@@ -26,13 +27,15 @@ class QCParams:
     k: float = 3.5
     window_days: int = 120
     daily_delta: float | None = None
+    kp_max: float | None = None          # exclude readings taken at Kp >= kp_max (None/0 = off)
 
 
 def qc_params(method: str = Query("mad", pattern="^(mad|trend|none)$"),
               k: float = Query(3.5, ge=1, le=10),
               window_days: int = Query(120, ge=15, le=730),
-              daily_delta: float | None = Query(None, ge=0, le=1)) -> QCParams:
-    return QCParams(method, k, window_days, daily_delta)
+              daily_delta: float | None = Query(None, ge=0, le=1),
+              kp_max: float | None = Query(None, ge=0, le=9, description="storm filter: exclude readings at Kp >= this (0 = off)")) -> QCParams:
+    return QCParams(method, k, window_days, daily_delta, kp_max or None)
 
 
 def load_data():
@@ -51,6 +54,12 @@ def processed(qc: QCParams, station: str = "BGY", md=None):
     dd = qc.daily_delta if qc.daily_delta is not None else tol["DAILY_DELTA"]
     src = md.obs[md.obs["station"] == station] if "station" in md.obs else md.obs
     obs = A.flag_outliers(src, method=qc.method, k=qc.k, window_days=qc.window_days, daily_delta=dd)
+    obs = SW.attach_kp(obs, getattr(md, "kp", None), CFG.obs_timezone(), tol["KP_WARN"], tol["KP_SEVERE"])
+    if qc.kp_max:
+        storm = obs["kp"].ge(qc.kp_max)
+        obs.loc[storm, "use"] = False
+        for col, word in (("flag_reason", "סערה גיאומגנטית"), ("flag_reason_en", "Geomagnetic storm")):
+            obs.loc[storm, col] = [f"{(r + '; ') if r else ''}{word} Kp={k:.1f}" for r, k in zip(obs.loc[storm, col], obs.loc[storm, "kp"])]
     if "use_override" in obs:
         ov = obs["use_override"].notna()
         obs.loc[ov, "use"] = obs.loc[ov, "use_override"].astype(bool)

@@ -41,6 +41,7 @@ class MeasData:
     tolerances: pd.DataFrame = field(default_factory=pd.DataFrame)
     continuous: pd.DataFrame = field(default_factory=pd.DataFrame)
     issues: list = field(default_factory=list)
+    kp: pd.DataFrame = field(default_factory=pd.DataFrame)          # 3-hourly Kp/ap (space_weather_kp)
     sheets: list = field(default_factory=list)
 
 

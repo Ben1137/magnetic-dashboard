@@ -9,6 +9,7 @@ import { useLang } from "../i18n";
 import Plot from "../components/Plot";
 import StatCard from "../components/StatCard";
 import { ErrorBox, Loading } from "../components/States";
+import { StormStrip } from "./SpaceWeather";
 
 // decimal year -> ISO date for a shared date axis
 const fromDecimalYear = (t: number) => {
@@ -68,6 +69,8 @@ export default function Overview() {
         <StatCard label={t("קריאות שנפסלו", "Rejected readings")} value={`${k.n_rejected} / ${k.n_readings}`} color={k.n_rejected ? "orange" : undefined}
           sub={`${t("שיטה", "Method")}: ${qc.method === "none" ? t("ללא סינון", "no filter") : qc.method === "mad" ? `MAD k=${qc.k}` : t("מגמה", "trend")}`} />
       </SimpleGrid>
+
+      <StormStrip />
 
       <Paper withBorder radius="md" p="xs">
         <Plot

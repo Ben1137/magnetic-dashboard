@@ -85,3 +85,22 @@ def server_names() -> list[str]:
     extra = read_config().get("server", "public_names", fallback="")
     names |= {n.strip().lower() for n in extra.split(",") if n.strip()}
     return sorted(n for n in names if n)
+
+
+def obs_timezone() -> str:
+    """Time zone of the times the observers write (default Israel local time, with summer time)."""
+    return read_config().get("app", "obs_timezone", fallback="Asia/Jerusalem").strip() or "Asia/Jerusalem"
+
+
+def ca_file() -> str | None:
+    """Optional org root certificate for outgoing HTTPS (space weather, INTERMAGNET), if the firewall inspects HTTPS."""
+    p = read_config().get("internet", "ca_file", fallback="").strip()
+    if not p:
+        p = os.path.join(BASE, "server", "certs", "org-ca.pem")
+    return p if os.path.exists(p) else None
+
+
+def internet_enabled() -> bool:
+    if os.environ.get("GEOMAG_INTERNET") is not None:
+        return os.environ["GEOMAG_INTERNET"].strip().lower() not in ("no", "false", "0", "off")
+    return read_config().get("internet", "enabled", fallback="yes").strip().lower() not in ("no", "false", "0", "off")

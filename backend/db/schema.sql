@@ -124,6 +124,27 @@ INSERT INTO setting(key, vmin, vmax, note) VALUES
  ('ANNUAL CHANGE(AVG MEAS_DATA)', 0.01, 0.1, NULL)
 ON CONFLICT (key) DO NOTHING;
 
+-- ---------------------------------------------------------------- space weather (Kp / ap)
+CREATE TABLE IF NOT EXISTS space_weather_kp (
+    t_utc       timestamp PRIMARY KEY,             -- start of the 3-hour UTC interval
+    kp          real,
+    ap          real,
+    status      text,                              -- def (definitive) | pre (nowcast) | swpc
+    source      text,                              -- GFZ | SWPC
+    fetched_at  timestamptz DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS kp_forecast (
+    t_utc       timestamp PRIMARY KEY,
+    kp          real,
+    kind        text,                              -- observed | estimated | predicted
+    noaa_scale  text,                              -- G1..G5
+    fetched_at  timestamptz DEFAULT now()
+);
+INSERT INTO setting(key, vmin, vmax, note) VALUES
+ ('KP_WARN', 4, NULL, 'Kp at the reading time from which it is flagged'),
+ ('KP_SEVERE', 6, NULL, 'Kp from which exclusion is suggested (G2 storm)')
+ON CONFLICT (key) DO NOTHING;
+
 -- ---------------------------------------------------------------- historic yearly series (1984-2019 etc.)
 CREATE TABLE IF NOT EXISTS historic_annual (
     station_id       integer REFERENCES station,

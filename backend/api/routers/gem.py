@@ -18,7 +18,7 @@ import uuid
 
 import numpy as np
 import pandas as pd
-from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import text
@@ -267,3 +267,106 @@ def sample(disturbed: bool = False):
                                                      f"/Gem Systems GSM-19 demo file (synthetic) {dt.date.today().isoformat()}")
     return Response(body, media_type="text/plain",
                     headers={"Content-Disposition": f"attachment; filename=gem_demo{'_disturbed' if disturbed else ''}.txt"})
+
+
+# --------------------------------------------------------------------------- 5-point site check
+class SiteReading(BaseModel):
+    values: list[float | None] = Field(default_factory=list, max_length=20)
+    t: str | None = None
+
+
+class SiteCheckReq(BaseModel):
+    readings: dict[str, SiteReading]
+    distance_m: float = Field(5.0, gt=0, le=200)
+    tol_nT: float = Field(10.0, gt=0, le=1000)
+    date: dt.date | None = None
+    site: str | None = Field(None, max_length=120)
+    point_id: int | None = None
+    station: str | None = Field(None, max_length=20)
+    itm_e: float | None = None
+    itm_n: float | None = None
+    operator: str | None = Field(None, max_length=80)
+    instrument: str | None = Field(None, max_length=80)
+    note: str | None = Field(None, max_length=1000)
+
+
+def _site_eval(body: SiteCheckReq) -> dict:
+    from core import sitecheck as SC
+    bad = set(body.readings) - set(SC.POSITIONS)
+    if bad:
+        raise HTTPException(422, f"Unknown positions: {sorted(bad)}")
+    try:
+        r = SC.evaluate({k: v.model_dump() for k, v in body.readings.items()}, body.distance_m, body.tol_nT,
+                        _H(body.date.isoformat() if body.date else None))
+    except ValueError as ex:
+        raise HTTPException(422, f"Bad time value: {ex}")
+    return r
+
+
+@router.post("/sitecheck/evaluate")
+def sitecheck_evaluate(body: SiteCheckReq):
+    """Evaluate without saving (the wizard calls this after every reading)."""
+    return _site_eval(body)
+
+
+@router.post("/sitecheck")
+def sitecheck_save(body: SiteCheckReq, request: Request):
+    import json
+    r = _site_eval(body)
+    if not r["complete"]:
+        raise HTTPException(422, f"Missing readings: {', '.join(r['missing'])}")
+    times = [p["t"] for p in r["points"].values() if p.get("t") is not None]
+    check_time = dt.datetime.fromtimestamp(min(times), dt.timezone.utc) if times else None
+    try:
+        with engine().begin() as c:
+            sid = c.execute(text("SELECT station_id FROM geomag.station WHERE code=:c"), {"c": body.station}).scalar() if body.station else None
+            cid = c.execute(text("""INSERT INTO geomag.site_check(check_time, site, station_id, point_id, itm_e, itm_n, distance_m, tol_nt, operator,
+                                        instrument, status, max_df_nt, gradient_nt_m, drift_nt, readings, result, note, client)
+                                    VALUES (:t,:site,:st,:pt,:e,:n,:d,:tol,:op,:ins,:status,:mx,:g,:dr,CAST(:rd AS jsonb),CAST(:res AS jsonb),:note,:cl)
+                                    RETURNING check_id"""),
+                            dict(t=check_time, site=body.site, st=sid, pt=body.point_id, e=body.itm_e, n=body.itm_n, d=body.distance_m, tol=body.tol_nT,
+                                 op=body.operator, ins=body.instrument, status=r["status"], mx=r["max_dF_nT"], g=r["gradient_nT_m"]["total"],
+                                 dr=r["drift_total_nT"], rd=json.dumps({k: v.model_dump() for k, v in body.readings.items()}),
+                                 res=json.dumps({k: r[k] for k in ("rows", "gradient_nT_m", "range_nT", "dD_arcmin_max", "unstable", "worst")}, default=float),
+                                 note=body.note, cl=request.client.host if request.client else None)).scalar()
+    except HTTPException:
+        raise
+    except Exception as ex:
+        raise HTTPException(503, f"Database unavailable: {ex}")
+    return {"check_id": cid, **r}
+
+
+@router.get("/sitecheck")
+def sitecheck_list():
+    try:
+        df = pd.read_sql("""SELECT k.check_id, k.created_at, k.check_time, coalesce(k.site, s.code, fp.name) AS site, k.point_id, k.itm_e, k.itm_n,
+                                   k.distance_m, k.tol_nt, k.operator, k.instrument, k.status, k.max_df_nt, k.gradient_nt_m, k.drift_nt, k.note
+                            FROM geomag.site_check k LEFT JOIN geomag.station s USING (station_id)
+                            LEFT JOIN geomag.field_point fp ON fp.point_id = k.point_id
+                            ORDER BY k.check_id DESC LIMIT 500""", engine())
+    except Exception as ex:
+        raise HTTPException(503, f"Database unavailable: {ex}")
+    for col in ("created_at", "check_time"):
+        df[col] = df[col].astype(str).replace({"NaT": None, "None": None})
+    return records(df)
+
+
+@router.get("/sitecheck/{cid}")
+def sitecheck_get(cid: int):
+    with engine().connect() as c:
+        row = c.execute(text("SELECT * FROM geomag.site_check WHERE check_id=:i"), {"i": cid}).mappings().first()
+    if not row:
+        raise HTTPException(404, "Not found")
+    out = dict(row)
+    for k in ("created_at", "check_time"):
+        out[k] = out[k].isoformat() if out[k] else None
+    return out
+
+
+@router.delete("/sitecheck/{cid}")
+def sitecheck_delete(cid: int):
+    with engine().begin() as c:
+        n = c.execute(text("DELETE FROM geomag.site_check WHERE check_id=:i"), {"i": cid}).rowcount
+    if not n:
+        raise HTTPException(404, "Not found")
+    return {"deleted": cid}

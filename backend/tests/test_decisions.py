@@ -91,3 +91,14 @@ def test_stored_files_carry_decision():
     rows = c.get("/api/raw/stored").json()
     for r in rows[:5]:
         assert {"use_override", "removed", "in_mean", "flag_reason"} <= set(r)
+
+
+def test_reimport_does_not_duplicate_reading_timed_from_raw_file(reading):
+    """MEAS has the reading without a time; the DB has it with the time from its .in file -> same reading."""
+    from api.deps import engine
+    from core import db as DB
+    from core.meas_loader import _row_obs
+    row = _row_obs("BGY", pd.Timestamp("2019-06-02 00:00"), 4 + 29 / 60, file_id=FILE_ID.replace("_in1", "_in1"), reading=1,
+                   src_file="Meas.xlsx", sheet="AVG2019", row=5)
+    assert DB.upsert_observations(engine(), pd.DataFrame([row]), "pytest Meas.xlsx", update_existing=True) == 0
+    assert sum(1 for x in c.get("/api/readings", params={"year": 2019}).json() if x["file_id"] == FILE_ID) == 1

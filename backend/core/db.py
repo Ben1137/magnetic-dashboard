@@ -53,26 +53,37 @@ def upsert_observations(eng, obs: pd.DataFrame, source_file: str, update_existin
         cache = {}
         n = 0
         for _, r in obs.iterrows():
-            res = c.execute(text("""
+            ts = pd.Timestamp(r["datetime"]).to_pydatetime()
+            fid = r.get("file_id") if pd.notna(r.get("file_id")) else ""
+            # a reading typed into MEAS without a time (00:00) that is already in the DB with the time taken from its
+            # raw .in file is the same reading – do not insert it a second time
+            twin = None
+            if fid and ts.hour == 0 and ts.minute == 0:
+                twin = c.execute(text("""SELECT obs_id FROM geomag.observation WHERE station_id=:st AND obs_date=:d
+                                         AND lower(replace(file_id,'.',''))=:f AND abs(d_dd-:v) < 0.0003 LIMIT 1"""),
+                                 dict(st=sid[r["station"]], d=ts.date(), f=str(fid).lower().replace(".", ""), v=float(r["D_dd"]))).scalar()
+            inserted = 0
+            if twin is None:
+                res = c.execute(text("""
                 INSERT INTO geomag.observation(station_id, obs_time, decimal_year, d_dd, d_deg, d_min, d_sec, reading_no,
                     file_id, observer_id, excluded, note, source_file, source_sheet, source_row, batch_id)
                 VALUES (:st, :t, :dy, :dd, :d, :m, :s, :rd, :fid, :ob, :ex, :note, :sf, :ss, :sr, :b)
                 ON CONFLICT ON CONSTRAINT observation_uk DO NOTHING"""),
-                dict(st=sid[r["station"]], t=pd.Timestamp(r["datetime"]).to_pydatetime(), dy=float(r["decimal_year"]),
+                dict(st=sid[r["station"]], t=ts, dy=float(r["decimal_year"]),
                      dd=float(r["D_dd"]), d=int(r["D_d"]), m=int(r["D_m"]), s=float(r["D_s"]),
                      rd=None if pd.isna(r.get("reading")) else int(r["reading"]),
-                     fid=r.get("file_id") if pd.notna(r.get("file_id")) else "",
-                     ob=_observer_id(c, r.get("observer"), cache), ex=bool(r.get("excluded", False)),
+                     fid=fid, ob=_observer_id(c, r.get("observer"), cache), ex=bool(r.get("excluded", False)),
                      note=r.get("note") if pd.notna(r.get("note")) else None,
                      sf=r.get("source_file"), ss=r.get("source_sheet"),
                      sr=None if pd.isna(r.get("source_row")) else int(r["source_row"]), b=batch))
-            n += res.rowcount
-            if update_existing and res.rowcount == 0:
+                inserted = res.rowcount
+            n += inserted
+            if update_existing and inserted == 0:
                 ex = bool(r.get("excluded", False)); note = r.get("note") if pd.notna(r.get("note")) else None
-                old = c.execute(text("""SELECT obs_id, excluded, note FROM geomag.observation
-                                        WHERE station_id=:st AND obs_time=:t AND d_dd=:dd AND file_id=:fid"""),
-                                dict(st=sid[r["station"]], t=pd.Timestamp(r["datetime"]).to_pydatetime(), dd=float(r["D_dd"]),
-                                     fid=r.get("file_id") if pd.notna(r.get("file_id")) else "")).first()
+                old = c.execute(text("SELECT obs_id, excluded, note FROM geomag.observation WHERE obs_id=:i"), {"i": twin}).first() if twin else \
+                    c.execute(text("""SELECT obs_id, excluded, note FROM geomag.observation
+                                      WHERE station_id=:st AND obs_time=:t AND d_dd=:dd AND file_id=:fid"""),
+                              dict(st=sid[r["station"]], t=ts, dd=float(r["D_dd"]), fid=fid)).first()
                 if old and (bool(old.excluded) != ex or (old.note or None) != note):
                     c.execute(text("UPDATE geomag.observation SET excluded=:ex, note=:note WHERE obs_id=:i"),
                               dict(ex=ex, note=note, i=old.obs_id))

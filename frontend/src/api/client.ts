@@ -447,3 +447,17 @@ export const crossCalApi = {
   sqCurve: (code: string) => send<{ source: string; quiet_days: number; months: number; errors: string[] }>("POST", "/crosscal/sq-curve" + qsq({ code })),
   transfer: (reference: string, qc: QC) => getJson<TransferResult>("/crosscal/transfer", { reference, ...qc }),
 };
+
+// ---------------------------------------------------------------- round 1: three norths
+export type NorthSource = "kriging" | "bgy" | "model" | "manual";
+export interface NorthsRes {
+  lat: number; lon: number; e: number; n: number; date: string; epoch: number; model: string;
+  D: number; D_model: number; D_minus_model_arcmin: number; gamma: number; gm_angle: number;
+  annual_change_arcmin: number | null; annual_change_source: string; sv_model_arcmin: number; sigma_arcmin: number | null;
+  source: NorthSource; source_used: NorthSource; note: string | null; bgy_year?: number;
+  D_dms: string; gamma_dms: string; gm_dms: string;
+}
+export const northsApi = {
+  point: (p: { lat: number; lon: number; date: string; source: NorthSource; model: string; D?: number }, qc: QC) =>
+    getJson<NorthsRes>("/norths/point", { ...p, ...qc }),
+};

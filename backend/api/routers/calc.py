@@ -10,9 +10,9 @@ import math
 
 import numpy as np
 from fastapi import APIRouter, HTTPException, Query
-from pyproj import Proj
 
 from api.deps import QCParams, load_data, processed
+from core import norths as N
 from core import spatial as S
 from core.meas_loader import BGY
 from geomag import engine as E
@@ -26,7 +26,6 @@ COMPONENTS = ("D", "I", "F", "H", "X", "Y", "Z", "dD", "dI", "dF", "dH", "dX", "
 MAX_GRID_NODES = 40_000
 MAX_GRID_NODES_HR = 10_000      # WMMHR is degree 133: ~0.5 ms per node
 MAX_STEPS = 5_000
-_ITM_PROJ = Proj("EPSG:2039")
 
 
 def _f(v):
@@ -46,10 +45,9 @@ def _check_latlon(lat: float, lon: float):
 
 
 def _convergence(lat: float, lon: float) -> float | None:
-    """ITM grid convergence γ (degrees): grid azimuth = true azimuth − γ. Only meaningful in/near Israel."""
-    if not (28 < lat < 35 and 32 < lon < 38):
-        return None
-    return float(-_ITM_PROJ.get_factors(lon, lat).meridian_convergence)
+    """ITM grid convergence γ (degrees, true azimuth of grid north): grid azimuth = true azimuth − γ.
+    Negative west of the ITM central meridian (35.2045°). Only meaningful in/near Israel."""
+    return N.convergence(lat, lon)
 
 
 def _bgy_measured():

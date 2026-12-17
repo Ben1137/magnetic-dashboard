@@ -461,3 +461,23 @@ export const northsApi = {
   point: (p: { lat: number; lon: number; date: string; source: NorthSource; model: string; D?: number }, qc: QC) =>
     getJson<NorthsRes>("/norths/point", { ...p, ...qc }),
 };
+
+// ---------------------------------------------------------------- round 1: kriging variance, LOOCV, re-survey plan
+export interface DesignOpts { n_new: number; min_sep_km: number; z_limit: number; old_years: number }
+export interface DesignStation extends Record<string, unknown> {
+  point_id: number; name: string; lon: number; lat: number; itm_e: number; itm_n: number; epoch: number; years_since: number; D_epoch: number;
+  loo_error_arcmin: number; loo_sigma_arcmin: number; z: number; score: number; reasons: string; nearest_station: string; nearest_km: number;
+}
+export interface DesignSite extends Record<string, unknown> {
+  rank: number; lat: number; lon: number; itm_e: number; itm_n: number; sigma_before: number; max_sigma_before: number; mean_sigma_before: number;
+  mean_sigma_after_all: number; max_sigma_after_all: number; nearest_station: string; nearest_km: number;
+}
+export interface DesignRes {
+  info: { model: string }; variogram: string; variogram_params: number[]; variogram_units: string;
+  lon: number[]; lat: number[]; sigma_arcmin: (number | null)[][]; sigma_stats: Stat; candidates: number;
+  cv_stats: { n: number; me: number; rmse: number; mae: number; mean_z: number | null; rms_z: number | null; n_outliers: number };
+  points: DesignStation[]; new_sites: DesignSite[];
+}
+export const designApi = {
+  run: (p: KrigeParams, o: DesignOpts, qc: QC) => getJson<DesignRes>("/map/krige/design", { ...p, ...o, ...qc }),
+};

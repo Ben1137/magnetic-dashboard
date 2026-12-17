@@ -227,8 +227,10 @@ def _krige(epoch: float, reduce: str, model: str, variogram: str, step: float, m
     if detrend == "model":
         zr, sr, ok = S.krige(p["lon"].values, p["lat"].values, p["resid_arcmin"].values, glon, glat, variogram=variogram)
         z, sigma = zm + zr / 60, sr / 60
+        fit_values, fit_scale = p["resid_arcmin"].values, 1.0      # arcmin
     else:
         z, sigma, ok = S.krige(p["lon"].values, p["lat"].values, p["D_epoch"].values, glon, glat, variogram=variogram)
+        fit_values, fit_scale = p["D_epoch"].values, 60.0          # degrees -> arcmin
     # mask nodes far from every point: kriging there is extrapolation, not data
     px, py = S.wgs_to_itm(p["lat"].values, p["lon"].values)
     GL, GT = np.meshgrid(glon, glat)
@@ -244,7 +246,7 @@ def _krige(epoch: float, reduce: str, model: str, variogram: str, step: float, m
     res = {"sig": sig, "info": info, "epoch": epoch, "variogram": variogram, "variogram_params": vp, "detrend": detrend,
            "variogram_units": "arcmin²" if detrend == "model" else "deg²",
            "lon": glon, "lat": glat, "krig": z, "sigma": sigma, "model": zm, "delta": delta, "points": p, "far": far,
-           "step": step, "max_dist_km": max_dist_km}
+           "step": step, "max_dist_km": max_dist_km, "ok": ok, "fit_values": fit_values, "fit_scale": fit_scale}
     with _cache_lock:
         if len(_cache) > 12:
             _cache.pop(next(iter(_cache)))
@@ -317,6 +319,49 @@ def krige_cv(kp: KrigeParams = Depends(krige_params), qc: QCParams = Depends(qc_
         cv["loo_error_arcmin"] = cv["loo_error"] * 60
     cv.insert(0, "name", p["name"].values[:len(cv)])
     return {"stats": _stats(cv["loo_error_arcmin"].values), "rows": records(cv.drop(columns=["loo_error"]))}
+
+
+@router.get("/krige/design")
+def krige_design(kp: KrigeParams = Depends(krige_params), qc: QCParams = Depends(qc_params),
+                 n_new: int = Query(10, ge=0, le=40), min_sep_km: float = Query(8, ge=1, le=100),
+                 z_limit: float = Query(2.5, ge=1, le=6), old_years: float = Query(10, ge=1, le=60)):
+    """Kriging variance map, LOOCV with the fitted variogram, re-survey ranking of the stations and new sites."""
+    from core import krigdesign as KD
+    r = _krige(**kp, qc=qc)
+    p = r["points"].reset_index(drop=True)
+    ok_rows = np.isfinite(r["fit_values"])
+    p, v = p[ok_rows].reset_index(drop=True), np.asarray(r["fit_values"], float)[ok_rows]
+    sc = r["fit_scale"]
+    x, y = (np.asarray(a) / 1000 for a in S.wgs_to_itm(p["lat"].values, p["lon"].values))
+    gamma = KD.variogram_function(r["ok"])
+    cv = KD.loocv(x, y, v, gamma)
+    cv["loo_error"] *= sc
+    cv["loo_sigma"] *= sc
+    years = kp["epoch"] - p["epoch"].astype(float)
+    rank = KD.resurvey_ranking(cv, years.values, cv["loo_sigma"].values, z_limit, old_years)
+    pts = pd.DataFrame({"point_id": p["point_id"], "name": p["name"], "lon": p["lon"], "lat": p["lat"], "itm_e": p["itm_e"], "itm_n": p["itm_n"],
+                        "epoch": p["epoch"], "years_since": years, "D_epoch": p["D_epoch"], "loo_error_arcmin": cv["loo_error"],
+                        "loo_sigma_arcmin": cv["loo_sigma"], "z": cv["z"], "score": rank["score"],
+                        "nearest_station": p["name"].values[cv["nearest_idx"].astype(int)], "nearest_km": cv["nearest_km"],
+                        "reasons": [",".join(x) for x in rank["reasons"]]}).sort_values("score", ascending=False)
+    # candidate nodes: inside the stations' convex hull and within max_dist of a station
+    GL, GT = np.meshgrid(r["lon"], r["lat"])
+    gx, gy = (np.asarray(a) / 1000 for a in S.wgs_to_itm(GT.ravel(), GL.ravel()))
+    cand = (~r["far"].ravel()) & KD.inside_hull(x, y, gx, gy)
+    new = KD.greedy_new_sites(x, y, gamma, gx[cand], gy[cand], n_new, min_sep_km) if n_new and cand.any() else pd.DataFrame()
+    if not new.empty:
+        for c in ("sigma_before", "max_sigma_before", "mean_sigma_before", "mean_sigma_after_all", "max_sigma_after_all"):
+            new[c] = new[c] * sc
+        la, lo = S.itm_to_wgs(new["x_km"].values * 1000, new["y_km"].values * 1000)
+        new["lat"], new["lon"] = la, lo
+        new["itm_e"], new["itm_n"] = (new["x_km"] * 1000).round(), (new["y_km"] * 1000).round()
+        new["nearest_station"] = p["name"].values[new["nearest_idx"].astype(int)]
+        new = new.drop(columns=["x_km", "y_km", "nearest_idx"])
+    sig = r["sigma"] * 60
+    return {"info": r["info"], "variogram": r["variogram"], "variogram_params": r["variogram_params"], "variogram_units": r["variogram_units"],
+            "lon": r["lon"].tolist(), "lat": r["lat"].tolist(), "sigma_arcmin": _grid_json(sig, 3),
+            "sigma_stats": _stats(sig), "candidates": int(cand.sum()),
+            "cv_stats": KD.loocv_stats(cv), "points": records(pts), "new_sites": records(new) if not new.empty else []}
 
 
 def _grid_frame(r: dict) -> pd.DataFrame:

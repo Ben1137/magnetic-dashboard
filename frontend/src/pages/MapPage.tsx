@@ -7,6 +7,7 @@ import { useLang } from "../i18n";
 import Kriging from "./map/Kriging";
 import LayerImport from "./map/LayerImport";
 import MapView from "./map/MapView";
+import SurveyPlan from "./map/SurveyPlan";
 
 const nowEpoch = () => {
   const d = new Date();
@@ -47,10 +48,12 @@ export default function MapPage() {
         <Tabs.List>
           <Tabs.Tab value="map">{t("מפה והשוואת נקודות", "Map & point comparison")}</Tabs.Tab>
           <Tabs.Tab value="krige">{t("קריגינג ודלתא מודל", "Kriging & model delta")}</Tabs.Tab>
+          <Tabs.Tab value="plan">{t("אי-ודאות ותכנון מדידה חוזרת", "Uncertainty & re-survey plan")}</Tabs.Tab>
           <Tabs.Tab value="layer">{t("שכבת QGIS", "QGIS layer")}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="map" pt="md"><MapView p={p} k={k} /></Tabs.Panel>
         <Tabs.Panel value="krige" pt="md"><Kriging p={p} k={k} setK={setK} /></Tabs.Panel>
+        <Tabs.Panel value="plan" pt="md"><SurveyPlan p={p} k={k} /></Tabs.Panel>
         <Tabs.Panel value="layer" pt="md"><LayerImport p={p} /></Tabs.Panel>
       </Tabs>
     </Stack>

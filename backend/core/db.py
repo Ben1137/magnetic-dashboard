@@ -240,7 +240,7 @@ def decision_log(eng, obs_id: int | None = None, limit: int = 200) -> pd.DataFra
     return pd.read_sql(text(q), eng, params={"o": obs_id, "n": int(limit)})
 
 
-SCHEMA_CHECKS = [("observation", "removed_at"), ("decision_log", "log_id"), ("space_weather_kp", "kp"), ("kp_forecast", "kp")]
+SCHEMA_CHECKS = [("observation", "removed_at"), ("decision_log", "log_id"), ("space_weather_kp", "kp"), ("kp_forecast", "kp"), ("sq_curve", "dd_arcmin")]
 
 
 def missing_schema(eng) -> list[str]:
@@ -382,3 +382,30 @@ def read_forecast(eng, since=None) -> pd.DataFrame:
         return pd.DataFrame(columns=["t_utc", "Kp", "kind", "noaa_scale", "fetched_at"])
     df["t_utc"] = pd.to_datetime(df["t_utc"])
     return df
+
+
+# ----------------------------------------------------------------------------- Sq curves
+def sq_curve_sources(eng) -> list[dict]:
+    try:
+        df = pd.read_sql("""SELECT source, count(DISTINCT month) AS months, max(n_days) AS n_days, max(created_at) AS created_at
+                            FROM geomag.sq_curve GROUP BY source ORDER BY max(created_at) DESC""", eng)
+    except Exception:
+        return []
+    return [{"source": r.source, "months": int(r.months), "n_days": None if pd.isna(r.n_days) else int(r.n_days),
+             "created_at": str(r.created_at)[:19]} for r in df.itertuples()]
+
+
+def read_sq_curve(eng, source: str) -> pd.DataFrame:
+    df = pd.read_sql(text("""SELECT month, lt_hour, dd_arcmin AS "dD_arcmin", n_days FROM geomag.sq_curve
+                             WHERE source=:s ORDER BY month, lt_hour"""), eng, params={"s": source})
+    return df
+
+
+def store_sq_curve(eng, source: str, curve: pd.DataFrame) -> int:
+    with eng.begin() as c:
+        c.execute(text("DELETE FROM geomag.sq_curve WHERE source=:s"), {"s": source})
+        rows = [dict(s=source, m=int(r.month), h=float(r.lt_hour), v=_f(r.dD_arcmin), n=None if pd.isna(getattr(r, "n_days", np.nan)) else int(r.n_days))
+                for r in curve.itertuples()]
+        if rows:
+            c.execute(text("INSERT INTO geomag.sq_curve(source, month, lt_hour, dd_arcmin, n_days) VALUES (:s,:m,:h,:v,:n)"), rows)
+    return len(curve)

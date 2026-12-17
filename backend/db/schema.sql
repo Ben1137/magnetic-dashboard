@@ -157,6 +157,24 @@ CREATE TABLE IF NOT EXISTS sq_curve (
     PRIMARY KEY (source, month, lt_hour)
 );
 
+-- minute data of a reference INTERMAGNET observatory, downloaded for measuring days and quiet days
+CREATE TABLE IF NOT EXISTS ref_obs_minute (
+    code   text NOT NULL,                          -- IAGA code, e.g. IZN
+    t_utc  timestamp NOT NULL,
+    d_deg  double precision,
+    h_nt   real,
+    f_nt   real,
+    PRIMARY KEY (code, t_utc)
+);
+CREATE TABLE IF NOT EXISTS ref_obs_day (
+    code        text NOT NULL,
+    day         date NOT NULL,
+    n_minutes   integer,
+    error       text,
+    fetched_at  timestamptz DEFAULT now(),
+    PRIMARY KEY (code, day)
+);
+
 -- ---------------------------------------------------------------- historic yearly series (1984-2019 etc.)
 CREATE TABLE IF NOT EXISTS historic_annual (
     station_id       integer REFERENCES station,

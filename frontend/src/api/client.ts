@@ -415,3 +415,35 @@ export const sqApi = {
   fit: (p: SqParams, qc: QC) => getJson<SqFit>("/sq/fit", { ...p, modulation: String(p.modulation), ...qc }),
   curves: () => getJson<{ source: string; months: number; n_days: number | null; created_at: string }[]>("/sq/curves"),
 };
+
+// ---------------------------------------------------------------- round 1: cross-calibration + transfer between observatories
+export interface RefObservatory { code: string; name: string; lat: number; lon: number; days_ok: number; days_tried: number }
+export interface PairOffset {
+  a: string; b: string; n: number; offset_arcmin: number; mean_arcmin: number; std_arcmin: number; robust_std_arcmin: number; sem_arcmin: number;
+  outlier_epochs: number[]; drift_arcmin_yr: number | null; beta: number | null; from: number; to: number;
+}
+export interface TransferResult {
+  reference: string;
+  series: Record<string, { epoch: number; D: number }[]>;
+  pairs: PairOffset[];
+  shifts: Record<string, { shift_arcmin: number; sigma_arcmin: number; path: string[] }>;
+  merged: { epoch: number; series: string; D_raw: number; shift_arcmin: number; D_at_reference: number }[];
+  unlinked: string[];
+}
+export interface ReduceRow extends Record<string, unknown> { obs_id: number; datetime: string; t_utc: string; D_dd: number; D_reduced: number | null; dD_ref_arcmin: number | null; file_id: string | null; use: boolean; resid_arcmin: number | null; resid_reduced_arcmin: number | null }
+export interface ReduceResult {
+  code: string; n: number; scale?: number; days_with_ref: number; days_needed: number;
+  k_estimate: { k: number | null; r?: number | null; n?: number };
+  stats: { n_with_ref?: number; resid_rms_before?: number | null; resid_rms_after?: number | null; daily_spread_mean_before?: number | null; daily_spread_mean_after?: number | null; dD_ref_mean?: number | null };
+  rows: ReduceRow[];
+}
+const qsq = (p: Record<string, string | number | boolean | undefined>) =>
+  "?" + new URLSearchParams(Object.entries(p).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString();
+export const crossCalApi = {
+  observatories: () => getJson<{ default: string; internet: boolean; list: RefObservatory[] }>("/crosscal/observatories"),
+  sync: (code: string, from_year: number, qc: QC) =>
+    send<{ code: string; minutes: number; days_fetched: number; days_left: number; errors: string[] }>("POST", "/crosscal/sync" + qsq({ code, from_year, max_days: 60, ...qc })),
+  reduce: (code: string, from_year: number, k: number | undefined, qc: QC) => getJson<ReduceResult>("/crosscal/reduce", { code, from_year, scale: k, ...qc }),
+  sqCurve: (code: string) => send<{ source: string; quiet_days: number; months: number; errors: string[] }>("POST", "/crosscal/sq-curve" + qsq({ code })),
+  transfer: (reference: string, qc: QC) => getJson<TransferResult>("/crosscal/transfer", { reference, ...qc }),
+};

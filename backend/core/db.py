@@ -99,7 +99,14 @@ def upsert_history(eng, hist: pd.DataFrame, station="BGY"):
     if hist is None or hist.empty:
         return 0
     with eng.begin() as c:
-        sid = _station_ids(c)[station]
+        ids = _station_ids(c)
+        sid = ids[station]
+        if "obs_amatzia" in hist and "AMATZIA" in ids:      # Amos' check column: Amatzia observatory annual D
+            for _, r in hist[hist["obs_amatzia"].notna()].iterrows():
+                c.execute(text("""INSERT INTO geomag.historic_annual(station_id, epoch, d_observatory, source)
+                    VALUES (:s,:e,:o,'D_bgy-1984-2019 (Amatzia check)')
+                    ON CONFLICT (station_id, epoch) DO UPDATE SET d_observatory=EXCLUDED.d_observatory"""),
+                    dict(s=ids["AMATZIA"], e=float(r["year"]), o=_f(r["obs_amatzia"])))
         for _, r in hist.iterrows():
             c.execute(text("""INSERT INTO geomag.historic_annual(station_id, epoch, d_observatory, d_sukka, d_model, model_name, source)
                 VALUES (:s,:e,:o,:k,:m,'IGRF (NOAA)','D_bgy-1984-2019')
@@ -240,7 +247,7 @@ def decision_log(eng, obs_id: int | None = None, limit: int = 200) -> pd.DataFra
     return pd.read_sql(text(q), eng, params={"o": obs_id, "n": int(limit)})
 
 
-SCHEMA_CHECKS = [("observation", "removed_at"), ("decision_log", "log_id"), ("space_weather_kp", "kp"), ("kp_forecast", "kp"), ("sq_curve", "dd_arcmin")]
+SCHEMA_CHECKS = [("observation", "removed_at"), ("decision_log", "log_id"), ("space_weather_kp", "kp"), ("kp_forecast", "kp"), ("sq_curve", "dd_arcmin"), ("ref_obs_minute", "d_deg"), ("ref_obs_day", "n_minutes")]
 
 
 def missing_schema(eng) -> list[str]:
@@ -409,3 +416,38 @@ def store_sq_curve(eng, source: str, curve: pd.DataFrame) -> int:
         if rows:
             c.execute(text("INSERT INTO geomag.sq_curve(source, month, lt_hour, dd_arcmin, n_days) VALUES (:s,:m,:h,:v,:n)"), rows)
     return len(curve)
+
+
+# ----------------------------------------------------------------------------- reference observatory (INTERMAGNET)
+def store_ref_minutes(eng, code: str, df: pd.DataFrame, days: list, error: str | None = None) -> int:
+    rows = [dict(c=code, t=pd.Timestamp(r.t_utc).to_pydatetime(), d=_f(r.D_deg), h=_f(getattr(r, "H_nT", None)),
+                 f=_f(getattr(r, "F_nT", None))) for r in df.itertuples()] if df is not None and not df.empty else []
+    with eng.begin() as c:
+        if rows:
+            c.execute(text("""INSERT INTO geomag.ref_obs_minute(code, t_utc, d_deg, h_nt, f_nt) VALUES (:c,:t,:d,:h,:f)
+                              ON CONFLICT (code, t_utc) DO UPDATE SET d_deg=EXCLUDED.d_deg, h_nt=EXCLUDED.h_nt, f_nt=EXCLUDED.f_nt"""), rows)
+        for d in days:
+            n = int((pd.to_datetime(df["t_utc"]).dt.date == d).sum()) if rows else 0
+            c.execute(text("""INSERT INTO geomag.ref_obs_day(code, day, n_minutes, error) VALUES (:c,:d,:n,:e)
+                              ON CONFLICT (code, day) DO UPDATE SET n_minutes=EXCLUDED.n_minutes, error=EXCLUDED.error, fetched_at=now()"""),
+                      dict(c=code, d=d, n=n, e=error))
+    return len(rows)
+
+
+def ref_days(eng, code: str) -> dict:
+    df = pd.read_sql(text("SELECT day, n_minutes, error FROM geomag.ref_obs_day WHERE code=:c"), eng, params={"c": code})
+    return {r.day: (r.n_minutes, r.error) for r in df.itertuples()}
+
+
+def read_ref_minutes(eng, code: str, days: list) -> pd.DataFrame:
+    if not days:
+        return pd.DataFrame(columns=["t_utc", "D_deg", "H_nT", "F_nT"])
+    df = pd.read_sql(text("""SELECT t_utc, d_deg AS "D_deg", h_nt AS "H_nT", f_nt AS "F_nT" FROM geomag.ref_obs_minute
+                             WHERE code=:c AND t_utc::date = ANY(:d) ORDER BY t_utc"""), eng, params={"c": code, "d": list(days)})
+    df["t_utc"] = pd.to_datetime(df["t_utc"])
+    return df
+
+
+def historic_all(eng) -> pd.DataFrame:
+    return pd.read_sql("""SELECT s.code, h.epoch, h.d_observatory, h.d_sukka, h.source FROM geomag.historic_annual h
+                          JOIN geomag.station s USING (station_id) ORDER BY s.code, h.epoch""", eng)

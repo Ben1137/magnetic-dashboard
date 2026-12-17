@@ -397,3 +397,21 @@ export const spaceWeather = {
     getJson<{ summary: { n: number; with_kp: number; warn: number; severe: number; suggest_exclude: number }; rows: KpReading[]; suggest_exclude: number[] }>(
       "/spaceweather/readings", { year, ...qc }),
 };
+
+// ---------------------------------------------------------------- round 1: Sq diurnal + seasonal model
+export interface SqParams { degree: number; seasonal: number; diurnal: number; modulation: boolean; ridge: string; ref_hour: number; from_year: number; curve?: string }
+export interface SqFit {
+  mode: "fit" | "curve"; n: number; t0: number; ridge: number; edf: number; rms_arcmin: number; rate_arcmin_yr: number; seasonal_amp_arcmin: number;
+  diurnal_amp_summer_arcmin: number; lt_min: number; lt_max: number; lt_span_h: number; ref_lt_solar: number; condition: number; warnings: string[];
+  coef: { name: string; group: string; value: number; se: number }[];
+  readings: { obs_id: number; datetime: string; file_id: string | null; D_dd: number; lt_solar: number; sq_correction_arcmin: number; sq_correction_se_arcmin: number | null; D_norm: number; resid_arcmin: number; partial_diurnal_arcmin: number }[];
+  lt_grid: number[]; sq_curve: Record<string, number[]>; season_curve: { doy: number[]; dD_arcmin: number[] };
+  daily: { date: string; D: number; D_norm: number; corr: number; n: number }[];
+  annual: { year: number; D_mean: number; D_norm_mean: number; n_days: number; diff_arcmin: number; rate_arcmin: number | null; rate_norm_arcmin: number | null }[];
+  hour_effect: { local_hour: number; mean_resid_arcmin: number; std_arcmin: number | null; n: number }[];
+  ref_hour_local: number;
+}
+export const sqApi = {
+  fit: (p: SqParams, qc: QC) => getJson<SqFit>("/sq/fit", { ...p, modulation: String(p.modulation), ...qc }),
+  curves: () => getJson<{ source: string; months: number; n_days: number | null; created_at: string }[]>("/sq/curves"),
+};

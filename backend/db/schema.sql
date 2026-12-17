@@ -145,6 +145,18 @@ INSERT INTO setting(key, vmin, vmax, note) VALUES
  ('KP_SEVERE', 6, NULL, 'Kp from which exclusion is suggested (G2 storm)')
 ON CONFLICT (key) DO NOTHING;
 
+-- Sq (solar quiet) diurnal curve per month: deviation of D from its daily mean vs solar local time.
+-- Filled from quiet days at a reference observatory (INTERMAGNET) and used to normalize readings to a fixed hour.
+CREATE TABLE IF NOT EXISTS sq_curve (
+    source      text NOT NULL,                     -- e.g. 'IZN 2024-2026 quiet days'
+    month       smallint NOT NULL,                 -- 1..12
+    lt_hour     real NOT NULL,                     -- solar local time at BGY [h]
+    dd_arcmin   real,                              -- D minus daily mean [arcmin]
+    n_days      integer,
+    created_at  timestamptz DEFAULT now(),
+    PRIMARY KEY (source, month, lt_hour)
+);
+
 -- ---------------------------------------------------------------- historic yearly series (1984-2019 etc.)
 CREATE TABLE IF NOT EXISTS historic_annual (
     station_id       integer REFERENCES station,

@@ -4,6 +4,7 @@ import { useLang } from "../i18n";
 import History from "./compare/History";
 import ModelVsMeasured from "./compare/ModelVsMeasured";
 import Periods from "./compare/Periods";
+import SqModel from "./compare/SqModel";
 import Stations from "./compare/Stations";
 import TrendFit from "./compare/TrendFit";
 import YearOverYear from "./compare/YearOverYear";
@@ -11,6 +12,7 @@ import YearOverYear from "./compare/YearOverYear";
 const TABS: { key: string; label: [string, string]; el: React.ReactNode }[] = [
   { key: "yoy", label: ["שנה מול שנה", "Year vs year"], el: <YearOverYear /> },
   { key: "trend", label: ["מגמה ועונתיות", "Trend and seasonality"], el: <TrendFit /> },
+  { key: "sq", label: ["נרמול יממתי ועונתי (Sq)", "Diurnal & seasonal normalization (Sq)"], el: <SqModel /> },
   { key: "models", label: ["מודל מול נמדד", "Model vs measured"], el: <ModelVsMeasured /> },
   { key: "periods", label: ["השוואת תקופות", "Compare periods"], el: <Periods /> },
   { key: "history", label: ["היסטורי מול עדכני", "Historic vs current"], el: <History /> },

@@ -19,7 +19,7 @@ for _ext in (".js", ".mjs"):
 mimetypes.add_type("text/css", ".css")
 
 from api import __version__
-from api.routers import annual, calc, compare, data, export, gem, maps, observations, raw, spaceweather, system
+from api.routers import annual, calc, compare, data, export, gem, maps, observations, raw, spaceweather, sq, system
 from api.security import WriteGuardMiddleware
 from core.config import server_names
 
@@ -45,6 +45,7 @@ app.include_router(compare.imp)
 app.include_router(maps.router)
 app.include_router(gem.router)
 app.include_router(spaceweather.router)
+app.include_router(sq.router)
 
 if os.path.isdir(DIST):
     app.mount("/assets", StaticFiles(directory=os.path.join(DIST, "assets")), name="assets")

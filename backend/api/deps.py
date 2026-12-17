@@ -54,9 +54,12 @@ def processed(qc: QCParams, station: str = "BGY", md=None):
     if "use_override" in obs:
         ov = obs["use_override"].notna()
         obs.loc[ov, "use"] = obs.loc[ov, "use_override"].astype(bool)
-        manual_reject = ov & ~obs["use"] & (obs["flag_reason"] == "")
-        obs.loc[manual_reject, "flag_reason"] = "נפסל ידנית"
-        obs.loc[manual_reject, "flag_reason_en"] = "Rejected manually"
+        manual_reject = ov & ~obs["use"]
+        note = obs["decision_note"].fillna("").astype(str).str.strip() if "decision_note" in obs else pd.Series("", index=obs.index)
+        for col, word in (("flag_reason", "נפסל ידנית"), ("flag_reason_en", "Rejected manually")):
+            qc_why = obs[col].fillna("").astype(str)
+            txt = word + note.map(lambda n: f": {n}" if n else "") + qc_why.map(lambda q: f" ({q})" if q else "")
+            obs.loc[manual_reject, col] = txt[manual_reject]
     daily = A.daily_means(obs)
     annual = A.annual_product(daily, station=station)
     return md, obs, daily, annual, dict(tol, DAILY_DELTA=dd)

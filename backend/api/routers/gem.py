@@ -79,7 +79,7 @@ def _match_readings(date: str | None, d: pd.DataFrame, tol_nT: float, window_min
     try:
         obs = pd.read_sql(text("""SELECT o.obs_id, o.obs_time, o.d_dd, o.file_id, o.reading_no, o.use_override
                                   FROM geomag.observation o JOIN geomag.station s USING (station_id)
-                                  WHERE s.code = :st AND o.obs_time::date = :d ORDER BY o.obs_time"""),
+                                  WHERE s.code = :st AND o.obs_time::date = :d AND o.removed_at IS NULL ORDER BY o.obs_time"""),
                           engine(), params={"st": station, "d": date})
     except Exception:
         return []

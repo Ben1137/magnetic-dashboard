@@ -11,6 +11,7 @@ from sqlalchemy import text
 
 from api.deps import QCParams, engine, processed, qc_params, records
 from core import analysis as A
+from core import db as DB
 from core import export as X
 from core import report as RP
 from core.meas_loader import BGY
@@ -132,6 +133,8 @@ def _avg_sheet(o: pd.DataFrame, daily: pd.DataFrame) -> pd.DataFrame:
         "AVG per day": o["date"].dt.date.map(dm).round(6),
         "Observer": o["observer"], "Notes": o["note"], "Time": o["datetime"].dt.strftime("%H:%M"),
         "Used": o["use"], "QC reason": o["flag_reason"],
+        "Decision": o["use_override"].map(lambda u: "" if pd.isna(u) else ("use" if u else "exclude")) if "use_override" in o else "",
+        "Decision note": o["decision_note"] if "decision_note" in o else "",
     })
 
 
@@ -150,6 +153,15 @@ def export_meas(qc: QCParams = Depends(qc_params), from_year: int = Query(2020, 
     sheets["ALL_READINGS"] = obs.drop(columns=["resid", "flag_reason_en"], errors="ignore")
     sheets["HISTORY_1984_2019"] = md.history
     sheets["QC_FLAGGED"] = obs[~obs["use"]].drop(columns=["resid", "flag_reason_en"], errors="ignore")
+    try:   # readings Amos removed from the DB + every decision, so the workbook keeps the full audit trail
+        eng = engine()
+        sheets["REMOVED"] = pd.read_sql("""SELECT obs_id, obs_time, d_dd, file_id, source_file, removed_at::timestamp AS removed_at, decision_note
+                                           FROM geomag.observation WHERE removed_at IS NOT NULL ORDER BY obs_time""", eng)
+        lg = DB.decision_log(eng, None, 100_000)
+        lg["at"] = pd.to_datetime(lg["at"], utc=True).dt.tz_convert(None)
+        sheets["DECISION_LOG"] = lg
+    except Exception:
+        pass
     data = X.to_excel(sheets, charts={"DAILY": ("decimal_year", ["D_dd"], "BGY daily mean declination"),
                                       "ANNUAL": ("year", ["D_mean"], "BGY annual mean declination")})
     fn = f"MEAS_from_DB_{dt.date.today():%Y%m%d}.xlsx"

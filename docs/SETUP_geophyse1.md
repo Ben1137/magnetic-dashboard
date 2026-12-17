@@ -57,7 +57,7 @@ cd C:\GeoMag\magnetic_dashboard
 
 אפשר לסנכרן גם מתוך הדשבורד, במסך **קבצי שטח (.in)**. "סנכרון אוטומטי" עושה בדיוק את מה שה-bat עושה. "סריקת תיקיית המדידות" מציגה את הקבצים החדשים עם כל הבדיקות, ושם מאשרים ידנית קובץ מעוכב, אחרי תיקון תאריך אם צריך. שם גם מזינים תצפית ידנית ומחליטים אם קריאה נכללת בממוצע.
 
-עדכון גרסה: `git pull` בתיקיית המערכת (או, כש-git חסום ברשת: מורידים ZIP של הריפו ומעתיקים מעליה, בלי למחוק את `config.ini`, `.venv` ו-`backups`), ואז הפעלה מחדש של `run_dashboard.bat`. אם השתנה `backend\requirements.txt`, מריצים קודם `.venv\Scripts\python -m pip install --only-binary=:all: -r backend\requirements.txt`.
+עדכון גרסה: `git pull` בתיקיית המערכת (או, כש-git חסום ברשת: מורידים ZIP של הריפו ומעתיקים מעליה, בלי למחוק את `config.ini`, `.venv` ו-`backups`), ואז הפעלה מחדש של `run_dashboard.bat`. אם הגרסה החדשה מוסיפה טבלאות או עמודות, הדשבורד מציג פס כתום "צריך לעדכן את טבלאות המסד": מריצים פעם אחת `server\update_schema.bat` (גיבוי, ואז `schema.sql` כ-geomag_admin; לא מוחק כלום). אם השתנה `backend\requirements.txt`, מריצים קודם `.venv\Scripts\python -m pip install --only-binary=:all: -r backend\requirements.txt`.
 
 ## גישה מהרשת הארגונית (פורט אחד, בלי כניסה)
 אין ניהול משתמשים ואין מסך כניסה. ברירת המחדל: הדשבורד עונה רק מהשרת עצמו (`host = 127.0.0.1`).

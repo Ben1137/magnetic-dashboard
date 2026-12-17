@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useLang } from "../i18n";
 import CheckFiles from "./field/CheckFiles";
 import Observations from "./field/Observations";
+import RemovedLog from "./field/RemovedLog";
 import StoredFiles from "./field/StoredFiles";
 
 export default function FieldFiles() {
@@ -22,11 +23,13 @@ export default function FieldFiles() {
         <Tabs.List>
           <Tabs.Tab value="check">{t("בדיקה ושמירה", "Check and save")}</Tabs.Tab>
           <Tabs.Tab value="observations">{t("תצפיות", "Observations")}</Tabs.Tab>
-          <Tabs.Tab value="stored">{t("קבצים שמורים", "Stored files")}</Tabs.Tab>
+          <Tabs.Tab value="stored">{t("קבצים שמורים והחלטות", "Stored files & decisions")}</Tabs.Tab>
+          <Tabs.Tab value="log">{t("הוסרו ויומן", "Removed & log")}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="check" pt="md"><CheckFiles /></Tabs.Panel>
         <Tabs.Panel value="observations" pt="md"><Observations /></Tabs.Panel>
         <Tabs.Panel value="stored" pt="md"><StoredFiles /></Tabs.Panel>
+        <Tabs.Panel value="log" pt="md"><RemovedLog /></Tabs.Panel>
       </Tabs>
     </Stack>
   );

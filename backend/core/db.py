@@ -34,8 +34,13 @@ def _observer_id(c, name, cache):
     return cache[name]
 
 
-def upsert_observations(eng, obs: pd.DataFrame, source_file: str) -> int:
-    """Insert readings; existing (station, time, value, file_id) rows are skipped. Returns rows inserted."""
+def upsert_observations(eng, obs: pd.DataFrame, source_file: str, update_existing: bool = False, stats: dict | None = None) -> int:
+    """Insert readings; existing (station, time, value, file_id) rows are skipped. Returns rows inserted.
+    update_existing=True (re-imported MEAS workbook): for rows already in the DB, take over the Excel
+    'excluded' flag and the note when they changed there (logged in decision_log as excel_update).
+    Dashboard decisions (use_override, removed) are never touched by an import. stats['updated'] = rows changed."""
+    if stats is not None:
+        stats.setdefault("updated", 0)
     if obs.empty:
         return 0
     with eng.begin() as c:
@@ -48,20 +53,44 @@ def upsert_observations(eng, obs: pd.DataFrame, source_file: str) -> int:
         cache = {}
         n = 0
         for _, r in obs.iterrows():
-            res = c.execute(text("""
+            ts = pd.Timestamp(r["datetime"]).to_pydatetime()
+            fid = r.get("file_id") if pd.notna(r.get("file_id")) else ""
+            # a reading typed into MEAS without a time (00:00) that is already in the DB with the time taken from its
+            # raw .in file is the same reading – do not insert it a second time
+            twin = None
+            if fid and ts.hour == 0 and ts.minute == 0:
+                twin = c.execute(text("""SELECT obs_id FROM geomag.observation WHERE station_id=:st AND obs_date=:d
+                                         AND lower(replace(file_id,'.',''))=:f AND abs(d_dd-:v) < 0.0003 LIMIT 1"""),
+                                 dict(st=sid[r["station"]], d=ts.date(), f=str(fid).lower().replace(".", ""), v=float(r["D_dd"]))).scalar()
+            inserted = 0
+            if twin is None:
+                res = c.execute(text("""
                 INSERT INTO geomag.observation(station_id, obs_time, decimal_year, d_dd, d_deg, d_min, d_sec, reading_no,
                     file_id, observer_id, excluded, note, source_file, source_sheet, source_row, batch_id)
                 VALUES (:st, :t, :dy, :dd, :d, :m, :s, :rd, :fid, :ob, :ex, :note, :sf, :ss, :sr, :b)
                 ON CONFLICT ON CONSTRAINT observation_uk DO NOTHING"""),
-                dict(st=sid[r["station"]], t=pd.Timestamp(r["datetime"]).to_pydatetime(), dy=float(r["decimal_year"]),
+                dict(st=sid[r["station"]], t=ts, dy=float(r["decimal_year"]),
                      dd=float(r["D_dd"]), d=int(r["D_d"]), m=int(r["D_m"]), s=float(r["D_s"]),
                      rd=None if pd.isna(r.get("reading")) else int(r["reading"]),
-                     fid=r.get("file_id") if pd.notna(r.get("file_id")) else "",
-                     ob=_observer_id(c, r.get("observer"), cache), ex=bool(r.get("excluded", False)),
+                     fid=fid, ob=_observer_id(c, r.get("observer"), cache), ex=bool(r.get("excluded", False)),
                      note=r.get("note") if pd.notna(r.get("note")) else None,
                      sf=r.get("source_file"), ss=r.get("source_sheet"),
                      sr=None if pd.isna(r.get("source_row")) else int(r["source_row"]), b=batch))
-            n += res.rowcount
+                inserted = res.rowcount
+            n += inserted
+            if update_existing and inserted == 0:
+                ex = bool(r.get("excluded", False)); note = r.get("note") if pd.notna(r.get("note")) else None
+                old = c.execute(text("SELECT obs_id, excluded, note FROM geomag.observation WHERE obs_id=:i"), {"i": twin}).first() if twin else \
+                    c.execute(text("""SELECT obs_id, excluded, note FROM geomag.observation
+                                      WHERE station_id=:st AND obs_time=:t AND d_dd=:dd AND file_id=:fid"""),
+                              dict(st=sid[r["station"]], t=ts, dd=float(r["D_dd"]), fid=fid)).first()
+                if old and (bool(old.excluded) != ex or (old.note or None) != note):
+                    c.execute(text("UPDATE geomag.observation SET excluded=:ex, note=:note WHERE obs_id=:i"),
+                              dict(ex=ex, note=note, i=old.obs_id))
+                    _log(c, old.obs_id, "excel_update", f"excluded={bool(old.excluded)}; note={old.note or ''}",
+                         f"excluded={ex}; note={note or ''}", f"re-import of {source_file}", None)
+                    if stats is not None:
+                        stats["updated"] += 1
         c.execute(text("UPDATE geomag.import_batch SET n_rows=:n WHERE batch_id=:b"), {"n": n, "b": batch})
     return n
 
@@ -111,9 +140,10 @@ def save_grid(eng, df: pd.DataFrame, value_col: str, epoch: float, kind: str, mo
 
 
 def read_observations(eng) -> pd.DataFrame:
-    q = """SELECT o.obs_id, o.use_override, s.code AS station, o.obs_time AS datetime, o.d_dd AS "D_dd", o.d_deg AS "D_d", o.d_min AS "D_m", o.d_sec AS "D_s",
+    q = """SELECT o.obs_id, o.use_override, o.decision_note, s.code AS station, o.obs_time AS datetime, o.d_dd AS "D_dd", o.d_deg AS "D_d", o.d_min AS "D_m", o.d_sec AS "D_s",
                   ob.name AS observer, o.file_id, o.reading_no AS reading, o.excluded, o.note, o.source_file, o.source_sheet, o.source_row
            FROM geomag.observation o JOIN geomag.station s USING (station_id) LEFT JOIN geomag.observer ob USING (observer_id)
+           WHERE o.removed_at IS NULL
            ORDER BY o.obs_time"""
     df = pd.read_sql(q, eng)
     df["datetime"] = pd.to_datetime(df["datetime"])
@@ -158,9 +188,66 @@ def read_all(eng):
     return md
 
 
-def set_use_override(eng, obs_id: int, use: bool | None):
+def _log(c, obs_id, action, old, new, reason, client):
+    c.execute(text("""INSERT INTO geomag.decision_log(obs_id, action, old_value, new_value, reason, client)
+                      VALUES (:o,:a,:ov,:nv,:r,:cl)"""), dict(o=obs_id, a=action, ov=old, nv=new, r=reason or None, cl=client))
+
+
+def _use_label(u):
+    return "auto" if u is None else ("use" if u else "exclude")
+
+
+def set_use_override(eng, obs_id: int, use: bool | None, reason: str | None = None, client: str | None = None) -> bool:
+    """Manual use decision for one reading (true=use, false=exclude, None=automatic QC). Logged."""
+    return set_use_many(eng, [obs_id], use, reason, client) == 1
+
+
+def set_use_many(eng, obs_ids: list[int], use: bool | None, reason: str | None = None, client: str | None = None) -> int:
+    n = 0
     with eng.begin() as c:
-        c.execute(text("UPDATE geomag.observation SET use_override=:u WHERE obs_id=:i"), {"u": use, "i": int(obs_id)})
+        for oid in obs_ids:
+            old = c.execute(text("SELECT use_override FROM geomag.observation WHERE obs_id=:i FOR UPDATE"), {"i": int(oid)}).first()
+            if not old:
+                continue
+            c.execute(text("UPDATE geomag.observation SET use_override=:u, decision_note=:r WHERE obs_id=:i"),
+                      {"u": use, "r": reason or None, "i": int(oid)})
+            _log(c, int(oid), _use_label(use), _use_label(old[0]), _use_label(use), reason, client)
+            n += 1
+    return n
+
+
+def set_removed(eng, obs_ids: list[int], removed: bool, reason: str | None = None, client: str | None = None) -> int:
+    """Remove readings from the database (soft: hidden from every calculation and list) or restore them. Logged."""
+    n = 0
+    with eng.begin() as c:
+        for oid in obs_ids:
+            row = c.execute(text("SELECT removed_at FROM geomag.observation WHERE obs_id=:i FOR UPDATE"), {"i": int(oid)}).first()
+            if not row or (row[0] is not None) == removed:
+                continue
+            c.execute(text("UPDATE geomag.observation SET removed_at=CASE WHEN :rm THEN now() END, decision_note=:r WHERE obs_id=:i"),
+                      {"rm": removed, "r": reason or None, "i": int(oid)})
+            _log(c, int(oid), "remove" if removed else "restore", None, None, reason, client)
+            n += 1
+    return n
+
+
+def decision_log(eng, obs_id: int | None = None, limit: int = 200) -> pd.DataFrame:
+    q = """SELECT l.log_id, l.obs_id, l.action, l.old_value, l.new_value, l.reason, l.client, l.at,
+                  o.file_id, o.obs_time::date AS obs_date, o.d_dd
+           FROM geomag.decision_log l LEFT JOIN geomag.observation o USING (obs_id)
+           WHERE (:o IS NULL OR l.obs_id = :o) ORDER BY l.at DESC, l.log_id DESC LIMIT :n"""
+    return pd.read_sql(text(q), eng, params={"o": obs_id, "n": int(limit)})
+
+
+SCHEMA_CHECKS = [("observation", "removed_at"), ("decision_log", "log_id")]
+
+
+def missing_schema(eng) -> list[str]:
+    """Columns/tables this version needs that the database does not have yet (server\\update_schema.bat adds them)."""
+    with eng.connect() as c:
+        have = {(t, col) for t, col in c.execute(text("""SELECT table_name, column_name FROM information_schema.columns
+                                                         WHERE table_schema='geomag'"""))}
+    return [f"{t}.{col}" for t, col in SCHEMA_CHECKS if (t, col) not in have]
 
 
 def upsert_tolerances(eng, tol: pd.DataFrame):
@@ -194,8 +281,11 @@ def upsert_official_grid(eng, grid: pd.DataFrame, source="GRID_KRIG"):
 
 
 def import_meas_workbook(eng, md, source_name="Meas.xlsx", points_epoch=2024.5) -> dict:
-    """One-time (repeatable) migration of the whole MEAS workbook into the database."""
-    return dict(readings=upsert_observations(eng, md.obs, source_name), history=upsert_history(eng, md.history),
+    """Migration of the whole MEAS workbook into the database. Repeatable: new readings are added and,
+    for readings already in the DB, changes Amos made in Excel (excluded flag, note) are taken over."""
+    st: dict = {}
+    n = upsert_observations(eng, md.obs, source_name, update_existing=True, stats=st)
+    return dict(readings=n, updated_from_excel=st.get("updated", 0), history=upsert_history(eng, md.history),
                 points=upsert_points(eng, md.points, points_epoch), grids=upsert_official_grid(eng, md.grid),
                 settings=upsert_tolerances(eng, md.tolerances))
 

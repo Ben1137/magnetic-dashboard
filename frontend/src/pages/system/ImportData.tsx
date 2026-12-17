@@ -55,7 +55,7 @@ export default function ImportData() {
       </Paper>
       <Paper withBorder radius="md" p="md">
         <Title order={5}>{t("קובץ MEAS שלם", "Whole MEAS workbook")}</Title>
-        <Text size="sm" c="dimmed" mb="sm">{t("ייבוא ראשוני או עותק ישן של MEAS: קריאות, סדרה היסטורית, נקודות QGIS, רשתות וטולרנסים. ייבוא חוזר בטוח.", "Initial migration or an older MEAS copy: readings, historic series, QGIS points, grids and tolerances. Safe to repeat.")}</Text>
+        <Text size="sm" c="dimmed" mb="sm">{t("ייבוא ראשוני או עותק מעודכן של MEAS: קריאות, סדרה היסטורית, נקודות QGIS, רשתות וטולרנסים. ייבוא חוזר בטוח: קריאות חדשות נוספות, ושינויי \"פסול\" והערות שעשית באקסל בקריאות קיימות נקלטים למסד (updated_from_excel, ונרשמים ביומן). החלטות שקיבלת בדשבורד לא נדרסות.", "Initial migration or an updated MEAS copy: readings, historic series, QGIS points, grids and tolerances. Safe to repeat: new readings are added, and \"excluded\" flags and notes you changed in Excel for existing readings are taken over (updated_from_excel, logged). Decisions made in the dashboard are never overwritten.")}</Text>
         <FileButton accept=".xlsx,.xlsm" onChange={(f) => f && meas.mutate(f)}>
           {(p) => <Button {...p} variant="light" leftSection={<IconFileImport size={16} />} loading={meas.isPending}>{t("ייבוא MEAS", "Import MEAS")}</Button>}
         </FileButton>

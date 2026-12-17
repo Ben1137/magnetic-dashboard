@@ -1,11 +1,11 @@
-import { ActionIcon, Alert, Badge, Button, Grid, Group, NumberInput, Paper, ScrollArea, SegmentedControl, Select, Stack, Table, Text, TextInput, Title, Tooltip } from "@mantine/core";
-import { IconTrash } from "@tabler/icons-react";
+import { Alert, Badge, Button, Grid, Group, NumberInput, Paper, ScrollArea, Select, Stack, Table, Text, TextInput, Title, Tooltip } from "@mantine/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { observations } from "../../api/client";
 import { dateHe, dms } from "../../api/format";
 import { useQC } from "../../api/qc";
 import { today } from "../../components/calc/common";
+import { RemoveButton, UseSwitch } from "../../components/Decision";
 import { ErrorBox, Loading } from "../../components/States";
 import { useLang } from "../../i18n";
 
@@ -43,24 +43,25 @@ function AddForm() {
 export function ReadingsTable({ fixedYear, height = 600 }: { fixedYear?: number; height?: number }) {
   const { t, lang } = useLang();
   const { qc } = useQC();
-  const qcl = useQueryClient();
   const [yearSel, setYear] = useState(String(new Date().getFullYear()));
   const year = fixedYear ? String(fixedYear) : yearSel;
   const q = useQuery({ queryKey: ["readings", year, qc], queryFn: () => observations.list(Number(year), qc) });
-  const setUse = useMutation({ mutationFn: (a: { id: number; use: boolean | null }) => observations.setUse(a.id, a.use), onSuccess: () => qcl.invalidateQueries() });
-  const del = useMutation({ mutationFn: (id: number) => observations.remove(id), onSuccess: () => qcl.invalidateQueries() });
+  const [reason, setReason] = useState("");
   const years = Array.from({ length: new Date().getFullYear() - 2019 }, (_, i) => String(new Date().getFullYear() - i));
   return (
     <Paper withBorder p="md" radius="md">
       <Group justify="space-between" mb="sm">
         <Title order={5}>{t("קריאות והחלטות שימוש", "Readings and use decisions")}</Title>
-        {!fixedYear && <Select w={110} data={years} value={year} onChange={(v) => v && setYear(v)} allowDeselect={false} />}
+        <Group gap="xs">
+          <TextInput size="xs" w={220} placeholder={t("סיבה להחלטה (נשמרת ביומן)", "Reason for the decision (logged)")} value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
+          {!fixedYear && <Select w={110} data={years} value={year} onChange={(v) => v && setYear(v)} allowDeselect={false} />}
+        </Group>
       </Group>
       <Text size="xs" c="dimmed" mb="xs">
         {t("\"אוטומטי\" = לפי סינון החריגים. \"כלול\" / \"פסול\" = החלטה ידנית שגוברת על הסינון ונשמרת במסד.",
           "\"Auto\" = by the outlier filter. \"Use\" / \"Exclude\" = a manual decision that overrides the filter and is stored in the DB.")}
+        {" "}{t("פח = הסרה מהמסד (אפשר לשחזר בלשונית \"הוסרו ויומן\").", "Bin = remove from the DB (restore it in the \"Removed & log\" tab).")}
       </Text>
-      {(setUse.error || del.error) && <ErrorBox error={setUse.error ?? del.error} hint={false} />}
       {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
         <ScrollArea h={height}>
           <Table striped stickyHeader verticalSpacing={4} miw={760}>
@@ -84,14 +85,10 @@ export function ReadingsTable({ fixedYear, height = 600 }: { fixedYear?: number;
                       </Tooltip>
                     </Table.Td>
                     <Table.Td>
-                      <SegmentedControl size="xs" value={r.use_override === null ? "auto" : r.use_override ? "use" : "ex"}
-                        onChange={(v) => setUse.mutate({ id: r.obs_id, use: v === "auto" ? null : v === "use" })}
-                        data={[{ value: "auto", label: t("אוטומטי", "Auto") }, { value: "use", label: t("כלול", "Use") }, { value: "ex", label: t("פסול", "Exclude") }]} />
+                      <UseSwitch obsId={r.obs_id} value={r.use_override} reason={reason} />
                     </Table.Td>
                     <Table.Td>
-                      {r.source_file === "manual entry" && (
-                        <ActionIcon variant="subtle" color="red" aria-label={t("מחיקה", "Delete")} onClick={() => del.mutate(r.obs_id)}><IconTrash size={16} /></ActionIcon>
-                      )}
+                      <RemoveButton ids={[r.obs_id]} />
                     </Table.Td>
                   </Table.Tr>
                 );

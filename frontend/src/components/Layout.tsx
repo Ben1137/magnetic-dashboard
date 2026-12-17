@@ -1,4 +1,4 @@
-import { AppShell, Badge, Burger, Group, NavLink, ScrollArea, SegmentedControl, Text, Title, Tooltip } from "@mantine/core";
+import { Alert, AppShell, Badge, Burger, Group, NavLink, ScrollArea, SegmentedControl, Text, Title, Tooltip } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation } from "react-router-dom";
@@ -62,6 +62,13 @@ export default function Layout() {
         <Text size="xs" c="dimmed" mt="auto" pt="sm">{t("גרסה", "Version")} {health.data?.version ?? "—"}</Text>
       </AppShell.Navbar>
       <AppShell.Main>
+        {!!health.data?.schema_missing?.length && (
+          <Alert color="orange" mb="md" title={t("צריך לעדכן את טבלאות המסד", "The database tables need an update")}>
+            {t("הגרסה הזו משתמשת בטבלאות/עמודות שעוד אין במסד. הריצו פעם אחת בשרת את server\\update_schema.bat (סיסמת geomag_admin). חסר: ",
+              "This version uses tables/columns the database does not have yet. Run server\\update_schema.bat once on the server (geomag_admin password). Missing: ")}
+            <span className="ltr">{health.data.schema_missing.join(", ")}</span>
+          </Alert>
+        )}
         <Outlet />
       </AppShell.Main>
     </AppShell>

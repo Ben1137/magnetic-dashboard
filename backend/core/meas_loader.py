@@ -214,7 +214,7 @@ def _parse_history(rows):
         if not y or y < 1800:
             continue
         recs.append(dict(year=y, obs_observatory=_num(r[4]), obs_sukka=_num(r[7]), model_igrf=_num(r[13]),
-                         obs_minus_sukka=_num(r[10])))
+                         obs_minus_sukka=_num(r[10]), obs_amatzia=_num(r[25])))
     return pd.DataFrame(recs)
 
 
